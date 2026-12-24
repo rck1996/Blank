@@ -1,0 +1,22 @@
+package com.blank.browser;
+import android.app.*;
+import android.os.*;
+import android.graphics.Color;
+import android.view.*;
+import android.widget.*;
+import android.webkit.*;
+import java.util.*;
+public class MainActivity extends Activity {
+ LinearLayout root,body,bar; EditText address; WebView web; ArrayList<WebView> tabs=new ArrayList<>(); boolean block=true; int blocked=0; int cream=0xfff5f3ed,orange=0xffe45d32; 
+ public void onCreate(Bundle b){super.onCreate(b);root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(cream);root.setPadding(12,24,12,24);setContentView(root);body=new LinearLayout(this);body.setOrientation(1);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));bar=new LinearLayout(this);root.addView(bar);button(bar,"‹",()->{if(web!=null&&web.canGoBack())web.goBack();else home();});button(bar,"Home",()->home());button(bar,"Tabs",()->choose());button(bar,"Shield",()->privacy());button(bar,"Studio",()->studio());address=new EditText(this);address.setSingleLine(true);address.setHint("Search or URL");root.addView(address,0,new LinearLayout.LayoutParams(-1,-2));address.setOnEditorActionListener((v,a,e)->{navigate(v.getText().toString());return true;});home();}
+ void button(LinearLayout l,String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(orange);l.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->r.run());}
+ void label(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(0xff252522);t.setPadding(20,20,20,20);body.addView(t);}
+ void clear(){body.removeAllViews();}
+ void home(){clear();label("blank.",52);label("Internet, sin distracciones.",16);label("Anuncios bloqueados: "+blocked,20);EditText note=new EditText(this);note.setHint("Notas rápidas");note.setText(getPreferences(0).getString("note",""));body.addView(note);note.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){} public void onTextChanged(CharSequence s,int a,int b,int c){getPreferences(0).edit().putString("note",s.toString()).apply();}public void afterTextChanged(android.text.Editable e){}});}
+ void navigate(String s){if(s.trim().isEmpty())return;String u=s.startsWith("https://")?s:s.matches("[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/.*)?")?"https://"+s:"https://duckduckgo.com/?q="+android.net.Uri.encode(s);if(web==null)newTab();show();web.loadUrl(u);}
+ void newTab(){web=new WebView(this);tabs.add(web);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);web.setWebViewClient(new WebViewClient(){public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){String h=r.getUrl().getHost();if(block&&h!=null&&!r.isForMainFrame()){for(String d:new String[]{"doubleclick.net","googlesyndication.com","googleadservices.com","adnxs.com"})if(h.equals(d)||h.endsWith("."+d)){blocked++;return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));}}return null;}public void onPageFinished(WebView v,String u){if(v==web)address.setText(u);}});}
+ void show(){clear();if(web.getParent()!=null)((android.view.ViewGroup)web.getParent()).removeView(web);body.addView(web,new LinearLayout.LayoutParams(-1,-1));}
+ void choose(){ArrayList<String> names=new ArrayList<>();for(WebView w:tabs)names.add(w.getTitle()==null?"New tab":w.getTitle());names.add("+ New tab");new AlertDialog.Builder(this).setItems(names.toArray(new String[0]),(d,i)->{if(i==tabs.size())newTab();else web=tabs.get(i);show();}).show();}
+ void privacy(){clear();label("Privacy",30);label("Blocked: "+blocked,20);Switch sw=new Switch(this);sw.setText("Block advertising domains");sw.setChecked(block);sw.setOnCheckedChangeListener((v,c)->block=c);body.addView(sw);}
+ void studio(){clear();label("blank.studio",30);label("Script editor — saved locally, execution disabled in alpha.",14);EditText e=new EditText(this);e.setGravity(Gravity.TOP);e.setText(getPreferences(0).getString("script","// My script"));body.addView(e,new LinearLayout.LayoutParams(-1,0,1));Button save=new Button(this);save.setText("Save script");body.addView(save);save.setOnClickListener(v->{getPreferences(0).edit().putString("script",e.getText().toString()).apply();Toast.makeText(this,"Saved",Toast.LENGTH_SHORT).show();});}
+}
