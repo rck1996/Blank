@@ -169,7 +169,7 @@ class BrowserActivity : Activity() {
      2 -> confirm("¿Borrar datos de la extensión?","Borrar") { val edit=prefs.edit(); prefs.all.keys.filter { it.startsWith("ext:"+id+":") }.forEach { edit.remove(it) }; edit.apply(); home() }
     }
    } },LinearLayout.LayoutParams(dp(36),dp(36)))
-   header.addView(action("×","Quitar widget") { confirm("¿Quitar widget?","Quitar") { val updated=widgetLibrary(); updated.remove(id); prefs.edit().putString("widgets_v2",updated.toString()).apply(); home() } },LinearLayout.LayoutParams(dp(36),dp(36)))
+   header.addView(action("×","Quitar widget") { confirm("¿Quitar widget?","Quitar") { val updated=widgetLibrary(); val removed=updated.optJSONObject(id); updated.remove(id); val edit=prefs.edit().putString("widgets_v2",updated.toString()); if(removed?.has("repo")==true) edit.remove("github_secret:"+removed.optString("repo")); prefs.all.keys.filter { it.startsWith("ext:"+id+":") }.forEach { edit.remove(it) }; edit.apply(); home() } },LinearLayout.LayoutParams(dp(36),dp(36)))
    card.addView(header)
    val value=title(entry.optString("value",""),22f).apply { maxLines=6 }
    card.addView(value); add(card,12)
@@ -215,10 +215,43 @@ class BrowserActivity : Activity() {
    }
   }
  }
+ private fun githubKey():javax.crypto.SecretKey {
+  val store=java.security.KeyStore.getInstance("AndroidKeyStore"); store.load(null)
+  val existing=store.getKey("blank.github",null) as? javax.crypto.SecretKey
+  if(existing!=null) return existing
+  val generator=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore")
+  generator.init(android.security.keystore.KeyGenParameterSpec.Builder("blank.github",android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE).build())
+  return generator.generateKey()
+ }
+ private fun githubToken(repo:String):String? {
+  return try {
+   val stored=prefs.getString("github_secret:"+repo,null) ?: return null
+   val parts=stored.split(":"); val cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+   cipher.init(javax.crypto.Cipher.DECRYPT_MODE,githubKey(),javax.crypto.spec.GCMParameterSpec(128,android.util.Base64.decode(parts[0],2)))
+   String(cipher.doFinal(android.util.Base64.decode(parts[1],2)),Charsets.UTF_8)
+  } catch(_:Exception) { null }
+ }
+ private fun configureGitHub(repo:String) {
+  sheet("Credencial GitHub · "+repo) { panel,d ->
+   val field=EditText(this).apply { hint="Token de acceso"; inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD; setTextColor(ink); setHintTextColor(muted) }
+   panel.addView(field)
+   sheetAction(panel,"Guardar token",true) {
+    try {
+     val token=field.text.toString().trim()
+     require(token.isNotEmpty() && token.length<=512 && token.none { it.isWhitespace() })
+     val cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,githubKey())
+     val encrypted=android.util.Base64.encodeToString(cipher.iv,2)+":"+android.util.Base64.encodeToString(cipher.doFinal(token.toByteArray(Charsets.UTF_8)),2)
+     prefs.edit().putString("github_secret:"+repo,encrypted).apply(); field.text.clear(); d.dismiss(); home()
+    } catch(_:Exception) { field.error="No se pudo guardar la credencial" }
+   }
+   sheetAction(panel,"Eliminar token") { prefs.edit().remove("github_secret:"+repo).apply(); field.text.clear(); d.dismiss(); home() }
+   sheetAction(panel,"Cancelar") { field.text.clear(); d.dismiss() }
+  }
+ }
  private fun attachGitHub(card:LinearLayout,repo:String) {
   if(!Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repo)) return
   val rows=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
-  card.addView(title(repo,13f,muted)); card.addView(rows)
+  card.addView(title(repo,13f,muted)); card.addView(title("Configurar acceso privado",12f,orange).apply { setPadding(0,dp(8),0,dp(8)); setOnClickListener { configureGitHub(repo) } }); card.addView(rows)
   val status=title("Consultando…",12f,muted); card.addView(status)
   var busy=false
   val refresh=object:Runnable { override fun run() {
@@ -230,7 +263,7 @@ class BrowserActivity : Activity() {
     try {
      val c=java.net.URL("https://api.github.com/repos/"+repo+"/actions/runs?per_page=5").openConnection() as javax.net.ssl.HttpsURLConnection
      connection=c; c.instanceFollowRedirects=false; c.connectTimeout=8000; c.readTimeout=8000
-     c.setRequestProperty("Accept","application/vnd.github+json"); c.setRequestProperty("User-Agent","blank-browser")
+     c.setRequestProperty("Accept","application/vnd.github+json"); c.setRequestProperty("User-Agent","blank-browser"); githubToken(repo)?.let { c.setRequestProperty("Authorization","Bearer "+it) }
      if(c.responseCode!=200) throw java.io.IOException("HTTP "+c.responseCode)
      val data=c.inputStream.bufferedReader().use { it.readText() }
      val runs=org.json.JSONObject(data).getJSONArray("workflow_runs")
