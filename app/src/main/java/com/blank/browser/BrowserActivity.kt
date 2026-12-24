@@ -4,8 +4,7 @@ import android.app.Activity
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.View
-import android.content.res.ColorStateList
-import android.app.AlertDialog
+import android.app.Dialog
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
@@ -51,6 +50,7 @@ class BrowserActivity : Activity() {
  private val prefs by lazy { getSharedPreferences("blank", MODE_PRIVATE) }
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
+  block=prefs.getBoolean("block",true)
   root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(cream) }
   root.setOnApplyWindowInsetsListener { v, i -> v.setPadding(i.systemWindowInsetLeft,i.systemWindowInsetTop,i.systemWindowInsetRight,i.systemWindowInsetBottom); i }
   setContentView(root)
@@ -91,13 +91,29 @@ class BrowserActivity : Activity() {
   forwardIcon=nav("forward","Adelante") { if(!showingHome) web?.goForward() }
   nav("home","Inicio") { home() }
   tabIcon=nav("tabs","Pestañas") { choose() }
-  nav("more","Más") { AlertDialog.Builder(this).setItems(arrayOf("Privacidad","blank.studio","Nueva pestaña","Cerrar pestaña",if(dark) "Modo claro" else "Modo oscuro")) { _,i -> when(i) { 0->privacy(); 1->studio(); 2->{newTab();home()}; 3->closeTab(); 4->{prefs.edit().putBoolean("dark",!dark).apply(); recreate()} } }.show() }
+  nav("more","Más") { options("blank.",listOf("Privacidad","blank.studio","Nueva pestaña","Cerrar pestaña",if(dark) "Modo claro" else "Modo oscuro")) { i -> when(i) { 0->privacy(); 1->studio(); 2->{newTab();home()}; 3->closeTab(); 4->{prefs.edit().putBoolean("dark",!dark).apply(); recreate()} } } }
   home()
  }
- private fun button(parent: LinearLayout, title: String, action: () -> Unit) {
-  parent.addView(this.action(title,title,action),LinearLayout.LayoutParams(0,dp(48),1f))
+ private fun sheet(heading:String, content:(LinearLayout,Dialog)->Unit) {
+  val dialog=Dialog(this)
+  val panel=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; background=shape(cream,24); setPadding(dp(24),dp(24),dp(24),dp(16)) }
+  panel.addView(title(heading,22f).apply { setPadding(0,0,0,dp(16)) })
+  val scroll=ScrollView(this); val items=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+  scroll.addView(items); panel.addView(scroll,LinearLayout.LayoutParams(-1,-2))
+  content(items,dialog)
+  dialog.setContentView(panel); dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+  dialog.show(); dialog.window?.setLayout((resources.displayMetrics.widthPixels-dp(32)).coerceAtLeast(dp(200)),-2)
  }
- private fun label(title: String,size: Float) { body.addView(TextView(this).apply { text=title; textSize=size; setTextColor(ink); setPadding(20,20,20,20) }) }
+ private fun sheetAction(panel:LinearLayout,name:String,accent:Boolean=false,run:()->Unit) {
+  panel.addView(title(name,15f,if(accent) orange else ink).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(dp(12),0,dp(12),0); background=shape(surface); setOnClickListener { run() } },LinearLayout.LayoutParams(-1,dp(48)).apply { bottomMargin=dp(6) })
+ }
+ private fun options(heading:String,names:List<String>,run:(Int)->Unit) { sheet(heading) { panel,d -> names.forEachIndexed { i,n -> sheetAction(panel,n) { d.dismiss(); run(i) } }; sheetAction(panel,"Cancelar") { d.dismiss() } } }
+ private fun confirm(heading:String,positive:String,run:()->Unit) { sheet(heading) { panel,d -> sheetAction(panel,positive,true) { d.dismiss(); run() }; sheetAction(panel,"Cancelar") { d.dismiss() } } }
+ private fun prompt(heading:String,hintText:String,run:(String)->Unit) { sheet(heading) { panel,d ->
+  val field=EditText(this).apply { hint=hintText; setSingleLine(); textSize=15f; setTextColor(ink); setHintTextColor(muted); background=shape(surface); setPadding(dp(12),0,dp(12),0) }
+  panel.addView(field,LinearLayout.LayoutParams(-1,dp(48)).apply { bottomMargin=dp(12) })
+  sheetAction(panel,"Guardar",true) { val value=field.text.toString(); d.dismiss(); run(value) }; sheetAction(panel,"Cancelar") { d.dismiss() }
+ } }
  private fun home() {
   stopStudio()
   if(!overview && !showingHome) capture(web); overview=false; address.visibility=View.VISIBLE; showingHome=true; body.removeAllViews(); address.setText(""); root.requestFocus(); refreshNav()
@@ -118,8 +134,7 @@ class BrowserActivity : Activity() {
    val custom=prefs.getString("shortcut","") ?: ""
    val symbol=if(i==3 && custom.isNotEmpty()) "↗" else listOf("G","▷","⌘","+")[i]
    item.addView(action(symbol,n) { if(i<3) navigate(urls[i]) else if(custom.isNotEmpty()) navigate(custom) else {
-    val field=EditText(this).apply { hint="URL" }
-    AlertDialog.Builder(this).setTitle("Añadir acceso").setView(field).setPositiveButton("Guardar") { _,_-> prefs.edit().putString("shortcut",field.text.toString()).apply(); home() }.setNegativeButton("Cancelar",null).show()
+    prompt("Añadir acceso","URL") { value -> prefs.edit().putString("shortcut",value).apply(); home() }
    } }.apply { background=shape(surface,14) },LinearLayout.LayoutParams(dp(48),dp(48)))
    item.addView(title(if(i==3 && custom.isNotEmpty()) "Mi sitio" else n,11f).apply { gravity=Gravity.CENTER; setPadding(0,dp(8),0,0) })
    shortcuts.addView(item,LinearLayout.LayoutParams(0,-2,1f))
@@ -134,7 +149,7 @@ class BrowserActivity : Activity() {
   add(title("MIS WIDGETS",11f,muted).apply { letterSpacing=0.12f },28)
   prefs.getString("studio_widget",null)?.let { value -> add(title(value,20f).apply { background=shape(surface); setPadding(dp(16),dp(16),dp(16),dp(16)); setOnLongClickListener { prefs.edit().remove("studio_widget").apply(); home(); true } },12) }
   if(prefs.getBoolean("show_note",false)) {
-   add(EditText(this).apply { hint="Notas rápidas"; textSize=14f; background=shape(surface); setPadding(dp(12),dp(12),dp(12),dp(12)); setText(prefs.getString("note","")); addTextChangedListener(object:TextWatcher {
+   add(EditText(this).apply { hint="Notas rápidas"; textSize=14f; setTextColor(ink); setHintTextColor(muted); background=shape(surface); setPadding(dp(12),dp(12),dp(12),dp(12)); setText(prefs.getString("note","")); addTextChangedListener(object:TextWatcher {
     override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
     override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) { prefs.edit().putString("note",s.toString()).apply() }
     override fun afterTextChanged(s:Editable?) {}
@@ -195,7 +210,7 @@ class BrowserActivity : Activity() {
   }
   if(tabs.isEmpty()) grid.addView(title("No hay pestañas abiertas",16f,muted))
   val controls=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
-  controls.addView(action("×","Cerrar todas") { AlertDialog.Builder(this).setTitle("¿Cerrar todas las pestañas?").setPositiveButton("Cerrar") { _,_-> tabs.toList().forEach { removeTab(it) }; choose() }.setNegativeButton("Cancelar",null).show() },LinearLayout.LayoutParams(0,dp(52),1f))
+  controls.addView(action("×","Cerrar todas") { confirm("¿Cerrar todas las pestañas?","Cerrar todas") { tabs.toList().forEach { removeTab(it) }; choose() } },LinearLayout.LayoutParams(0,dp(52),1f))
   controls.addView(action("+","Nueva pestaña") { newTab(); home() }.apply { background=shape(ink,26); setTextColor(cream) },LinearLayout.LayoutParams(dp(52),dp(52)))
   controls.addView(action("✓","Volver") { if(web?.url==null) home() else show() },LinearLayout.LayoutParams(0,dp(52),1f))
   panel.addView(controls)
@@ -207,12 +222,19 @@ class BrowserActivity : Activity() {
   web?.let { removeTab(it) }; if(web?.url==null) home() else show()
  }
  private fun privacy() {
-  stopStudio(); overview=false; showingHome=false; address.visibility=View.VISIBLE;
-  body.removeAllViews(); label("Privacidad",30f); label("Bloqueados: "+blocked.get(),20f)
-  body.addView(Switch(this).apply { text="Bloquear dominios publicitarios"; isChecked=block; setOnCheckedChangeListener { _, checked -> block=checked } })
+  stopStudio(); overview=false; showingHome=true; address.visibility=View.GONE; body.removeAllViews(); refreshNav()
+  val page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(24),dp(24),dp(24),dp(24)) }
+  body.addView(page,LinearLayout.LayoutParams(-1,-1))
+  page.addView(title("Privacidad",30f))
+  page.addView(title("Control de protección",14f,muted).apply { setPadding(0,dp(8),0,dp(24)) })
+  val card=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; background=shape(surface,16); setPadding(dp(16),dp(16),dp(16),dp(16)) }
+  card.addView(title(blocked.get().toString(),38f)); card.addView(title("Anuncios bloqueados",13f,muted))
+  page.addView(card,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(16) })
+  sheetAction(page,if(block) "● Protección activa" else "○ Protección desactivada",block) { block=!block; prefs.edit().putBoolean("block",block).apply(); privacy() }
+  sheetAction(page,"Volver") { home() }
  }
  private fun studio() {
-  stopStudio(); overview=false; showingHome=false; address.visibility=View.GONE; body.removeAllViews(); refreshNav()
+  stopStudio(); overview=false; showingHome=true; address.visibility=View.GONE; body.removeAllViews(); refreshNav()
   val page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(16),dp(20),dp(12)) }
   body.addView(page,LinearLayout.LayoutParams(-1,-1))
   val heading=android.text.SpannableString("blank.studio.").apply { setSpan(android.text.style.ForegroundColorSpan(orange),12,13,0) }
@@ -234,13 +256,12 @@ class BrowserActivity : Activity() {
   val output=title("Sin ejecutar",13f,muted).apply { setPadding(dp(12),dp(12),dp(12),dp(12)); background=shape(surface); maxLines=5 }
   fun save() { files.put(current,editor.text.toString()); prefs.edit().putString("studio_files",files.toString()).putString("studio_current",current).apply() }
   fun selectFile(name:String) { save(); current=name; filename.text=name; editor.setText(files.optString(name)); save() }
-  filename.setOnClickListener { save(); val names=files.keys().asSequence().toList(); AlertDialog.Builder(this).setItems(names.toTypedArray()) { _,i->selectFile(names[i]) }.show() }
+  filename.setOnClickListener { save(); val names=files.keys().asSequence().toList(); options("Scripts",names) { i->selectFile(names[i]) } }
   toolbar.addView(action("+","Nuevo script") {
-   val field=EditText(this).apply { hint="nombre.js"; setSingleLine() }
-   AlertDialog.Builder(this).setTitle("Nuevo script").setView(field).setPositiveButton("Crear") { _,_-> val name=field.text.toString().trim(); if(name.isNotEmpty() && !files.has(name)) { files.put(name,"// Nuevo script"); selectFile(name) } }.setNegativeButton("Cancelar",null).show()
+   prompt("Nuevo script","nombre.js") { value -> val name=value.trim(); if(name.isNotEmpty() && !files.has(name)) { files.put(name,"// Nuevo script"); selectFile(name) } }
   },LinearLayout.LayoutParams(dp(44),dp(44)))
   toolbar.addView(action("×","Eliminar script") {
-   if(files.length()>1) { AlertDialog.Builder(this).setTitle("¿Eliminar "+current+"?").setPositiveButton("Eliminar") { _,_-> files.remove(current); current=files.keys().next(); filename.text=current; editor.setText(files.optString(current)); save() }.setNegativeButton("Cancelar",null).show() }
+   if(files.length()>1) { confirm("¿Eliminar "+current+"?","Eliminar") { files.remove(current); current=files.keys().next(); filename.text=current; editor.setText(files.optString(current)); save() } }
   },LinearLayout.LayoutParams(dp(44),dp(44)))
   page.addView(editor,LinearLayout.LayoutParams(-1,0,1f))
   val controls=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
@@ -273,6 +294,6 @@ class BrowserActivity : Activity() {
   page.addView(output)
   page.addView(title("Añadir resultado al inicio",13f,orange).apply { gravity=Gravity.CENTER; setPadding(0,dp(12),0,dp(12)); setOnClickListener { if(lastWidget.isNotEmpty()) { prefs.edit().putString("studio_widget",lastWidget).apply(); output.text="Widget añadido (resultado estático)" } else output.text="Ejecuta un widget primero" } })
  }
- override fun onBackPressed() { if(overview) { if(web?.url==null) home() else show(); return }; if(!showingHome && web?.canGoBack()==true) web?.goBack() else if(!showingHome) home() else super.onBackPressed() }
+ override fun onBackPressed() { if(address.visibility==View.GONE && !overview) { home(); return }; if(overview) { if(web?.url==null) home() else show(); return }; if(!showingHome && web?.canGoBack()==true) web?.goBack() else if(!showingHome) home() else super.onBackPressed() }
  override fun onDestroy() { stopStudio(); tabs.forEach { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; super.onDestroy() }
 }
