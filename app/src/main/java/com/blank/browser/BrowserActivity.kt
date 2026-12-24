@@ -25,6 +25,11 @@ class BrowserActivity : Activity() {
  private lateinit var backIcon: View
  private lateinit var forwardIcon: View
  private var showingHome=true
+ private var overview=false
+ private val previews=mutableMapOf<WebView,android.graphics.Bitmap>()
+ private fun capture(w:WebView?) { if(w==null || w.width<=0 || w.height<=0 || w.parent==null) return; val scale=minOf(1f,320f/w.width,480f/w.height); val b=android.graphics.Bitmap.createBitmap(maxOf(1,(w.width*scale).toInt()),maxOf(1,(w.height*scale).toInt()),android.graphics.Bitmap.Config.RGB_565); val c=android.graphics.Canvas(b); c.scale(scale,scale); w.draw(c); previews.put(w,b) }
+ private fun domain(url:String?) = try { android.net.Uri.parse(url ?: "").host ?: "" } catch(e:Exception) { "" }
+ private fun syncAddress() { if(!address.hasFocus()) address.setText(if(showingHome || overview) "" else domain(web?.url)) }
  private fun refreshNav() { if(::tabIcon.isInitialized) { tabIcon.invalidate(); backIcon.alpha=if(!showingHome && web?.canGoBack()==true) 1f else .35f; forwardIcon.alpha=if(!showingHome && web?.canGoForward()==true) 1f else .35f } }
  private val tabs = mutableListOf<WebView>()
  private var web: WebView? = null
@@ -57,6 +62,7 @@ class BrowserActivity : Activity() {
    background=shape(surface); setPadding(dp(16),0,dp(16),0); imeOptions=EditorInfo.IME_ACTION_GO
    setOnEditorActionListener { _, _, _ -> navigate(text.toString()); (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(windowToken,0); clearFocus(); true }
   }
+  address.setOnFocusChangeListener { _,focused -> if(focused && !showingHome && !overview) { address.setText(web?.url ?: ""); address.selectAll() } else if(!focused) syncAddress() }
   root.addView(address,LinearLayout.LayoutParams(-1,dp(46)).apply { setMargins(dp(16),dp(6),dp(16),dp(4)) })
   root.addView(View(this).apply { setBackgroundColor(surface) },LinearLayout.LayoutParams(-1,dp(1)))
   val bar=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(dp(8),0,dp(8),0) }
@@ -90,7 +96,7 @@ class BrowserActivity : Activity() {
  }
  private fun label(title: String,size: Float) { body.addView(TextView(this).apply { text=title; textSize=size; setTextColor(ink); setPadding(20,20,20,20) }) }
  private fun home() {
-  showingHome=true; body.removeAllViews(); address.setText(""); root.requestFocus(); refreshNav()
+  if(!overview && !showingHome) capture(web); overview=false; address.visibility=View.VISIBLE; showingHome=true; body.removeAllViews(); address.setText(""); root.requestFocus(); refreshNav()
   val scroll=ScrollView(this).apply { isFillViewport=true }
   val page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(24),dp(42),dp(24),dp(24)) }
   body.addView(scroll,LinearLayout.LayoutParams(-1,-1)); scroll.addView(page)
@@ -148,17 +154,51 @@ class BrowserActivity : Activity() {
     }
     return null
    }
-   override fun onPageFinished(view:WebView,url:String) { if(view===web && !showingHome) { address.setText(url); refreshNav() } }
+   override fun onPageFinished(view:WebView,url:String) { if(view===web && !showingHome && !overview) { syncAddress(); refreshNav() }
+    if(block && (domain(url)=="duckduckgo.com" || domain(url)=="www.duckduckgo.com")) view.evaluateJavascript("(function(){function clean(){document.querySelectorAll(\u0027a,button\u0027).forEach(function(e){var t=(e.innerText||\u0027\u0027).trim();if(/^(Prueba el navegador DuckDuckGo|Try the DuckDuckGo Browser)$/i.test(t)){e.style.display=\u0027none\u0027;}});}clean();new MutationObserver(clean).observe(document.body,{childList:true,subtree:true});})()",null) }
   }
   tabs.add(w); web=w; refreshNav()
  }
- private fun show() { showingHome=false; body.removeAllViews(); web?.let { (it.parent as? ViewGroup)?.removeView(it); body.addView(it,LinearLayout.LayoutParams(-1,-1)); address.setText(it.url ?: "") }; refreshNav() }
+ private fun show() { overview=false; address.visibility=View.VISIBLE; showingHome=false; body.removeAllViews(); web?.let { (it.parent as? ViewGroup)?.removeView(it); body.addView(it,LinearLayout.LayoutParams(-1,-1)); syncAddress() }; refreshNav() }
  private fun choose() {
-  val names=tabs.map { it.title ?: "Nueva pestaña" } + "+ Nueva pestaña"
-  AlertDialog.Builder(this).setItems(names.toTypedArray()) { _, i -> if(i==tabs.size) { newTab(); home() } else { web=tabs[i]; if(web?.url==null) home() else show() } }.show()
+  if(!overview && !showingHome) capture(web)
+  overview=true; showingHome=true; root.requestFocus(); address.visibility=View.GONE; body.removeAllViews(); refreshNav()
+  val panel=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(20),dp(20),dp(12)) }
+  body.addView(panel,LinearLayout.LayoutParams(-1,-1))
+  val header=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
+  header.addView(title("Pestañas",28f),LinearLayout.LayoutParams(0,-2,1f))
+  header.addView(title(tabs.size.toString()+" abiertas",13f,muted))
+  panel.addView(header)
+  val scroll=ScrollView(this); val grid=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+  scroll.addView(grid); panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f).apply { topMargin=dp(20) })
+  tabs.toList().chunked(2).forEach { pair ->
+   val row=LinearLayout(this)
+   pair.forEach { w ->
+    val tile=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(2),dp(2),dp(2),dp(2)); background=shape(surface,14).apply { if(w===web) setStroke(dp(2),orange) } }
+    val top=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(dp(8),0,dp(4),0) }
+    top.addView(title(w.title ?: "Nueva pestaña",12f).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END },LinearLayout.LayoutParams(0,-2,1f))
+    top.addView(action("×","Cerrar pestaña") { removeTab(w); choose() },LinearLayout.LayoutParams(dp(36),dp(40)))
+    tile.addView(top)
+    val preview=ImageView(this).apply { setBackgroundColor(cream); scaleType=ImageView.ScaleType.FIT_START; setImageBitmap(previews[w]); contentDescription="Vista previa"; setOnClickListener { web=w; if(w.url==null) home() else show() } }
+    tile.addView(preview,LinearLayout.LayoutParams(-1,dp(190)))
+    tile.addView(title(domain(w.url).ifEmpty { "blank." },11f,muted).apply { setPadding(dp(8),dp(10),dp(8),dp(10)); maxLines=1; setOnClickListener { web=w; if(w.url==null) home() else show() } })
+    row.addView(tile,LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(dp(4),0,dp(4),dp(12)) })
+   }
+   if(pair.size==1) row.addView(View(this),LinearLayout.LayoutParams(0,1,1f))
+   grid.addView(row)
+  }
+  if(tabs.isEmpty()) grid.addView(title("No hay pestañas abiertas",16f,muted))
+  val controls=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
+  controls.addView(action("×","Cerrar todas") { AlertDialog.Builder(this).setTitle("¿Cerrar todas las pestañas?").setPositiveButton("Cerrar") { _,_-> tabs.toList().forEach { removeTab(it) }; choose() }.setNegativeButton("Cancelar",null).show() },LinearLayout.LayoutParams(0,dp(52),1f))
+  controls.addView(action("+","Nueva pestaña") { newTab(); home() }.apply { background=shape(ink,26); setTextColor(cream) },LinearLayout.LayoutParams(dp(52),dp(52)))
+  controls.addView(action("✓","Volver") { if(web?.url==null) home() else show() },LinearLayout.LayoutParams(0,dp(52),1f))
+  panel.addView(controls)
+ }
+ private fun removeTab(w:WebView) {
+  (w.parent as? ViewGroup)?.removeView(w); tabs.remove(w); previews.remove(w); if(web===w) web=tabs.lastOrNull(); w.destroy(); refreshNav()
  }
  private fun closeTab() {
-  web?.let { (it.parent as? ViewGroup)?.removeView(it); tabs.remove(it); it.destroy() }; web=tabs.lastOrNull(); if(web?.url==null) home() else show()
+  web?.let { removeTab(it) }; if(web?.url==null) home() else show()
  }
  private fun privacy() {
   body.removeAllViews(); label("Privacidad",30f); label("Bloqueados: "+blocked.get(),20f)
@@ -170,6 +210,6 @@ class BrowserActivity : Activity() {
   body.addView(editor,LinearLayout.LayoutParams(-1,0,1f))
   body.addView(Button(this).apply { text="Guardar script"; setOnClickListener { prefs.edit().putString("script",editor.text.toString()).apply(); Toast.makeText(this@BrowserActivity,"Guardado",Toast.LENGTH_SHORT).show() } })
  }
- override fun onBackPressed() { if(!showingHome && web?.canGoBack()==true) web?.goBack() else if(!showingHome) home() else super.onBackPressed() }
+ override fun onBackPressed() { if(overview) { if(web?.url==null) home() else show(); return }; if(!showingHome && web?.canGoBack()==true) web?.goBack() else if(!showingHome) home() else super.onBackPressed() }
  override fun onDestroy() { tabs.forEach { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; super.onDestroy() }
 }
