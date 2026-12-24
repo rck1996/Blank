@@ -153,6 +153,7 @@ class BrowserActivity : Activity() {
   add(shield,28)
   add(title("MIS WIDGETS",11f,muted).apply { letterSpacing=0.12f },28)
   add(title("+ Monitor GitHub Actions",14f,orange).apply { gravity=Gravity.CENTER; background=shape(surface); setOnClickListener { prompt("Repositorio público (usuario/repo)","rck1996/Blank") { repo -> if(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repo)) { confirm("Permitir consultas HTTPS a api.github.com","Instalar") { val lib=widgetLibrary(); if(lib.length()<4 || lib.has("github:"+repo)) { lib.put("github:"+repo,org.json.JSONObject().put("name","GitHub Actions").put("repo",repo).put("interval",60)); prefs.edit().putString("widgets_v2",lib.toString()).apply(); home() } else android.widget.Toast.makeText(this@BrowserActivity,"Máximo de cuatro widgets",0).show() } } } } },12,44)
+  add(title("+ Catálogo de extensiones",14f,orange).apply { gravity=Gravity.CENTER; background=shape(surface); setOnClickListener { extensionCatalog() } },12,44)
   val library=widgetLibrary()
   library.keys().asSequence().toList().forEach { id ->
    val entry=library.optJSONObject(id) ?: return@forEach
@@ -164,7 +165,7 @@ class BrowserActivity : Activity() {
    val value=title(entry.optString("value",""),22f).apply { maxLines=6 }
    card.addView(value); add(card,12)
    val interval=entry.optInt("interval",0)
-   if(entry.has("repo")) { card.removeView(value); attachGitHub(card,entry.optString("repo")) } else if(interval>0) attachWidget(value,entry.optString("source"),interval.coerceIn(5,3600))
+   if(entry.has("repo")) { card.removeView(value); attachGitHub(card,entry.optString("repo")) } else if(interval>0) attachWidget(value,entry.optString("source"),interval.coerceIn(5,3600),entry.optString("host"))
   }
   if(library.length()==0) prefs.getString("studio_widget",null)?.let { value -> add(title(value,20f).apply { background=shape(surface); setPadding(dp(16),dp(16),dp(16),dp(16)); setOnLongClickListener { prefs.edit().remove("studio_widget").remove("studio_clock").apply(); home(); true } },12) }
   if(prefs.getBoolean("show_note",false)) {
@@ -175,6 +176,22 @@ class BrowserActivity : Activity() {
    }) },12)
   }
   add(title(if(prefs.getBoolean("show_note",false)) "− Quitar notas" else "+ Añadir widget",14f,muted).apply { gravity=Gravity.CENTER; background=shape(surface); setOnClickListener { prefs.edit().putBoolean("show_note",!prefs.getBoolean("show_note",false)).apply(); home() } },12,44)
+ }
+ private fun extensionCatalog() {
+  options("Catálogo local",listOf("Reloj digital","Progreso del día","GitHub Actions · API JavaScript")) { choice ->
+   val id=listOf("clock","progress","github-js")[choice]
+   val name=listOf("Reloj digital","Progreso del día","GitHub Actions")[choice]
+   val source=when(choice) {
+    0 -> "blank.widget({render:()=>new Date().toLocaleTimeString()});"
+    1 -> "blank.widget({render:()=>{const d=new Date();return ((d.getHours()*60+d.getMinutes())/1440*100).toFixed(1)+'%';}});"
+    else -> "blank.widget({render:async()=>{const d=await blank.fetch('https://api.github.com/repos/rck1996/Blank/actions/runs?per_page=5');return d.workflow_runs.map(r=>({title:r.name,status:r.conclusion||r.status}));}});"
+   }
+   confirm(if(choice==2) "Permitir lectura de ejecuciones públicas en api.github.com" else "Instalar "+name,"Instalar") {
+    val lib=widgetLibrary()
+    if(lib.length()>=4 && !lib.has(id)) android.widget.Toast.makeText(this,"Máximo de cuatro widgets",0).show()
+    else { lib.put(id,org.json.JSONObject().put("name",name).put("source",source).put("interval",if(choice==0) 5 else 60).put("host",if(choice==2) "api.github.com" else "")); prefs.edit().putString("widgets_v2",lib.toString()).apply(); home() }
+   }
+  }
  }
  private fun attachGitHub(card:LinearLayout,repo:String) {
   if(!Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repo)) return
@@ -217,16 +234,42 @@ class BrowserActivity : Activity() {
   card.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v:View) { card.post(refresh) }; override fun onViewDetachedFromWindow(v:View) { card.removeCallbacks(refresh) } })
   if(card.isAttachedToWindow) card.post(refresh)
  }
- private fun attachWidget(target:TextView,source:String,seconds:Int) {
+ private fun attachWidget(target:TextView,source:String,seconds:Int,host:String="") {
   if(widgetRunners.size>=4 || source.length>32000) return
   val runner=WebView(this); widgetRunners.add(runner)
   runner.settings.apply { javaScriptEnabled=true; domStorageEnabled=false; allowFileAccess=false; allowContentAccess=false; blockNetworkLoads=true; javaScriptCanOpenWindowsAutomatically=false }
   val code=org.json.JSONObject.quote(source)
-  val setup="(function(){try{var w=null;var blank={widget:function(x){w=x;}};new Function('blank',"+code+")(blank);window.blankRender=function(){try{return String(w.render()).slice(0,1000);}catch(e){return 'Error: '+String(e);}};return !!w;}catch(e){return false;}})()"
+  if(host=="api.github.com") runner.addJavascriptInterface(object {
+   @android.webkit.JavascriptInterface fun get(url:String):String {
+    var c:javax.net.ssl.HttpsURLConnection?=null
+    try {
+     val u=java.net.URI(url)
+     if(u.scheme!="https" || u.host!="api.github.com" || u.port!=-1 || u.userInfo!=null || !Regex("/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs").matches(u.path)) throw java.io.IOException("URL no autorizada")
+     c=u.toURL().openConnection() as javax.net.ssl.HttpsURLConnection
+     c.instanceFollowRedirects=false; c.connectTimeout=8000; c.readTimeout=8000; c.setRequestProperty("User-Agent","blank-browser"); c.setRequestProperty("Accept","application/vnd.github+json")
+     if(c.responseCode!=200) throw java.io.IOException("HTTP "+c.responseCode)
+     val result=c.inputStream.bufferedReader().use { reader -> val buf=CharArray(4096); val out=StringBuilder(); while(true) { val n=reader.read(buf); if(n<0) break; if(out.length+n>500000) throw java.io.IOException("Respuesta demasiado grande"); out.append(buf,0,n) }; out.toString() }
+     return org.json.JSONObject().put("ok",true).put("body",result).toString()
+    } catch(e:Exception) { return org.json.JSONObject().put("ok",false).put("error",e.message ?: "Error").toString() } finally { c?.disconnect() }
+   }
+  },"BlankNetwork")
+  val setup="(function(){try{var w=null;var blank={widget:function(x){w=x;},fetch:async function(url){if(typeof BlankNetwork===\'undefined\')throw Error(\'Sin permiso de red\');var r=JSON.parse(BlankNetwork.get(String(url)));if(!r.ok)throw Error(r.error);return JSON.parse(r.body);}};new Function('blank',"+code+")(blank);window.blankResult=null;window.blankRender=function(){window.blankResult=null;Promise.resolve().then(function(){return w.render();}).then(function(v){window.blankResult=JSON.stringify(v);},function(e){window.blankResult=JSON.stringify('Error: '+String(e));});};return !!w;}catch(e){return false;}})()"
   val tick=object:Runnable { override fun run() {
    if(!widgetRunners.contains(runner) || !target.isAttachedToWindow) return
    if(!target.isShown || !target.hasWindowFocus()) { target.postDelayed(this,seconds*1000L); return }
-   runner.evaluateJavascript("window.blankRender()") { raw -> if(widgetRunners.contains(runner)) { try { target.text=(org.json.JSONTokener(raw).nextValue() as? String) ?: "Sin resultado" } catch(_:Exception) { target.text="Error de widget" }; target.postDelayed(this,seconds*1000L) } }
+   val next=this
+   runner.evaluateJavascript("window.blankRender()") {
+    var attempts=0
+    val poll=object:Runnable { override fun run() {
+     if(!widgetRunners.contains(runner) || !target.isAttachedToWindow) return
+     runner.evaluateJavascript("window.blankResult") { raw ->
+      if(widgetRunners.contains(runner)) {
+       if(raw=="null" && attempts++<40) target.postDelayed(this,250)
+       else { try { val decoded=org.json.JSONTokener(raw).nextValue() as? String ?: throw java.io.IOException("Tiempo agotado"); val value=org.json.JSONTokener(decoded).nextValue(); target.text=if(value is org.json.JSONArray) (0 until minOf(value.length(),5)).joinToString("\n") { j -> val item=value.optJSONObject(j); if(item!=null) item.optString("title")+" · "+item.optString("status") else value.optString(j) } else value.toString().take(1000) } catch(_:Exception) { target.text="Error o tiempo agotado" }; target.postDelayed(next,seconds*1000L) }
+      }
+     }
+    } }; target.post(poll)
+   }
   } }
   runner.webViewClient=object:WebViewClient() {
    override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest)=true
