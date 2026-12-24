@@ -258,8 +258,9 @@ class BrowserActivity : Activity() {
   val previous=mutableMapOf<Long,String>()
   val refresh=object:Runnable { override fun run() {
    if(!card.isAttachedToWindow) return
-   if(!card.hasWindowFocus() || busy) { card.postDelayed(this,60000); return }
-   busy=true
+   if(busy) return
+   if(!card.isShown) { card.postDelayed(this,2000); return }
+   busy=true; status.text="Consultando…"
    Thread {
     var connection:javax.net.ssl.HttpsURLConnection?=null
     try {
@@ -288,11 +289,13 @@ class BrowserActivity : Activity() {
        status.text=if(runs.length()==0) "Sin ejecuciones" else "Actualizado "+java.text.DateFormat.getTimeInstance().format(java.util.Date())
       }
      }
-    } catch(e:Exception) { runOnUiThread { if(card.isAttachedToWindow) status.text="No disponible: "+(e.message ?: "Error") } }
+    } catch(e:Exception) { runOnUiThread { if(card.isAttachedToWindow) status.text="No disponible: "+(e.message ?: "Error")+" · Toca para reintentar" } }
     finally { connection?.disconnect(); runOnUiThread { busy=false; if(card.isAttachedToWindow) card.postDelayed(this,60000) } }
    }.start()
   } }
-  card.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v:View) { card.post(refresh) }; override fun onViewDetachedFromWindow(v:View) { card.removeCallbacks(refresh) } })
+  status.setOnClickListener { card.removeCallbacks(refresh); card.post(refresh) }
+  status.contentDescription="Estado del monitor. Toca para actualizar"
+  card.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v:View) { card.removeCallbacks(refresh); card.post(refresh) }; override fun onViewDetachedFromWindow(v:View) { card.removeCallbacks(refresh) } })
   if(card.isAttachedToWindow) card.post(refresh)
  }
  private fun attachWidget(target:TextView,source:String,seconds:Int,host:String="",extensionId:String="") {
