@@ -149,7 +149,7 @@ class BrowserActivity : Activity() {
   shield.addView(title(blocked.get().toString(),28f))
   add(shield,28)
   add(title("MIS WIDGETS",11f,muted).apply { letterSpacing=0.12f },28)
-  prefs.getString("studio_widget",null)?.let { value -> add(title(value,20f).apply { background=shape(surface); setPadding(dp(16),dp(16),dp(16),dp(16)); setOnLongClickListener { prefs.edit().remove("studio_widget").apply(); home(); true } },12) }
+  prefs.getString("studio_widget",null)?.let { value -> add(title(value,20f).apply { if(prefs.getBoolean("studio_clock",false)) { val clock=this; val tick=object:Runnable { override fun run() { if(!clock.isAttachedToWindow) return; clock.text=java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM).format(java.util.Date()); clock.postDelayed(this,1000) } }; addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v:View) { clock.post(tick) }; override fun onViewDetachedFromWindow(v:View) { clock.removeCallbacks(tick) } }) }; background=shape(surface); setPadding(dp(16),dp(16),dp(16),dp(16)); setOnLongClickListener { prefs.edit().remove("studio_widget").remove("studio_clock").apply(); home(); true } },12) }
   if(prefs.getBoolean("show_note",false)) {
    add(EditText(this).apply { hint="Notas rápidas"; textSize=14f; setTextColor(ink); setHintTextColor(muted); background=shape(surface); setPadding(dp(12),dp(12),dp(12),dp(12)); setText(prefs.getString("note","")); addTextChangedListener(object:TextWatcher {
     override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
@@ -269,23 +269,48 @@ class BrowserActivity : Activity() {
    if(files.length()>1) { confirm("¿Eliminar "+current+"?","Eliminar") { files.remove(current); current=files.keys().next(); filename.text=current; editor.setText(files.optString(current)); save() } }
   },LinearLayout.LayoutParams(dp(44),dp(44)))
   val codeRow=LinearLayout(this).apply { background=shape(surface); gravity=Gravity.TOP }
-  val numbers=title("1",12f,muted).apply { typeface=Typeface.MONOSPACE; setPadding(dp(8),dp(12),dp(4),0) }
+  val numbers=object:View(this) {
+   override fun onDraw(canvas:android.graphics.Canvas) {
+    val layout=editor.layout ?: return
+    val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color=muted; textSize=editor.textSize; typeface=Typeface.MONOSPACE; textAlign=android.graphics.Paint.Align.RIGHT }
+    var logical=1
+    for(i in 0 until layout.lineCount) {
+     val start=layout.getLineStart(i)
+     if(start==0 || editor.text[start-1]=='\n') {
+      val y=editor.totalPaddingTop+layout.getLineBaseline(i)-editor.scrollY
+      if(y>=0 && y<=height+editor.lineHeight) canvas.drawText(logical.toString(),width-dp(5).toFloat(),y.toFloat(),paint)
+      logical++
+     }
+    }
+   }
+  }
   codeRow.addView(numbers,LinearLayout.LayoutParams(dp(34),-1))
   codeRow.addView(editor,LinearLayout.LayoutParams(0,-1,1f))
   page.addView(codeRow,LinearLayout.LayoutParams(-1,0,1f))
   fun highlight() {
    val e=editor.text
-   numbers.text=(1..(e.count { it=='\n' }+1)).joinToString("\n")
+   numbers.postInvalidate()
    e.getSpans(0,e.length,android.text.style.ForegroundColorSpan::class.java).forEach { e.removeSpan(it) }
    val rules=listOf(Regex("\\b(const|let|var|return|function|new|if|else|true|false|null)\\b") to orange,Regex("//[^\\n]*") to muted,Regex("'[^'\\n]*'|\"[^\"\\n]*\"") to (if(dark) 0xffa9c88c.toInt() else 0xff53743d.toInt()))
    rules.forEach { (pattern,color) -> pattern.findAll(e).forEach { m -> e.setSpan(android.text.style.ForegroundColorSpan(color),m.range.first,m.range.last+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) } }
   }
+  var indentAt=-1
+  var editingIndent=false
   editor.addTextChangedListener(object:TextWatcher {
    override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
-   override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) {}
-   override fun afterTextChanged(s:Editable?) { highlight() }
+   override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) { indentAt=if(!editingIndent && count==1 && before==0 && s?.getOrNull(start)=='\n') start else -1 }
+   override fun afterTextChanged(s:Editable?) {
+    val at=indentAt; indentAt=-1
+    if(!editingIndent && s!=null && at>=0) {
+     val previous=s.subSequence(0,at).toString().substringAfterLast('\n')
+     val indent=previous.takeWhile { it==' ' || it=='\t' }+if(previous.trimEnd().endsWith("{")) "  " else ""
+     if(indent.isNotEmpty()) { editingIndent=true; s.insert(at+1,indent); editor.setSelection(at+1+indent.length); editingIndent=false }
+    }
+    highlight()
+   }
   })
-  editor.setOnScrollChangeListener { _,_,y,_,_ -> numbers.scrollTo(0,y) }
+  editor.setOnScrollChangeListener { _,_,_,_,_ -> numbers.invalidate() }
+  editor.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ -> numbers.invalidate() }
   highlight()
   val symbols=LinearLayout(this)
   listOf("Tab","{","}","(",")",";","=").forEach { symbol -> symbols.addView(action(symbol,"Insertar "+symbol) { val start=editor.selectionStart.coerceAtLeast(0); val end=editor.selectionEnd.coerceAtLeast(0); editor.text.replace(minOf(start,end),maxOf(start,end),if(symbol=="Tab") "  " else symbol) }.apply { textSize=14f },LinearLayout.LayoutParams(0,dp(38),1f)) }
@@ -294,20 +319,22 @@ class BrowserActivity : Activity() {
   fun control(name:String,color:Int,fg:Int,run:()->Unit) { controls.addView(title(name,14f,fg).apply { gravity=Gravity.CENTER; background=shape(color); setOnClickListener { run() } },LinearLayout.LayoutParams(0,dp(44),1f).apply { setMargins(dp(3),dp(10),dp(3),dp(10)) }) }
   control("Guardar",surface,ink) { save(); output.text="Guardado localmente" }
   var lastWidget=""
+  var lastSource=""
   control("Ejecutar",orange,0xffffffff.toInt()) {
-   save(); stopStudio(); lastWidget=""; output.text="Ejecutando…"
+   save(); stopStudio(); lastWidget=""; lastSource=""; output.text="Ejecutando…"
    val token=studioGeneration
+   val sourceAtRun=editor.text.toString()
    val runner=WebView(this); studioRunner=runner
    runner.settings.apply { javaScriptEnabled=true; domStorageEnabled=false; allowFileAccess=false; allowContentAccess=false; blockNetworkLoads=true; javaScriptCanOpenWindowsAutomatically=false }
    runner.webViewClient=object:WebViewClient() {
     override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest)=true
     override fun onPageFinished(view:WebView,url:String) {
      if(token!=studioGeneration) return
-     val code=org.json.JSONObject.quote(editor.text.toString())
-     val js="(function(){var logs=[],widget=null;var blank={widget:function(w){widget=w;}};var console={log:function(){logs.push(Array.from(arguments).join(' '));}};try{(new Function('blank','console',"+code+"))(blank,console);return JSON.stringify({ok:true,logs:logs.join('\\n'),widget:widget?String(widget.render()):'',name:widget?String(widget.name||'Widget'):''});}catch(e){return JSON.stringify({ok:false,logs:String(e)});}})()"
+     val code=org.json.JSONObject.quote(sourceAtRun)
+     val js="(function(){var logs=[],widget=null;var blank={widget:function(w){widget=w;}};var console={log:function(){logs.push(Array.from(arguments).join(' '));}};try{(new Function('blank','console',"+code+"))(blank,console);return JSON.stringify({ok:true,logs:logs.join('\\\\n'),widget:widget?String(widget.render()):'',name:widget?String(widget.name||'Widget'):''});}catch(e){return JSON.stringify({ok:false,logs:String(e)});}})()"
      view.evaluateJavascript(js) { raw ->
       if(token==studioGeneration) {
-       try { val decoded=org.json.JSONTokener(raw).nextValue() as String; val result=org.json.JSONObject(decoded); lastWidget=if(result.optBoolean("ok")) result.optString("widget").take(1000) else ""; output.text=if(result.optBoolean("ok")) listOf(result.optString("name"),lastWidget,result.optString("logs")).filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { "Ejecución correcta" } else result.optString("logs") } catch(e:Exception) { output.text="No se pudo interpretar el resultado" }
+       try { val decoded=org.json.JSONTokener(raw).nextValue() as String; val result=org.json.JSONObject(decoded); lastWidget=if(result.optBoolean("ok")) result.optString("widget").take(1000) else ""; lastSource=if(lastWidget.isNotEmpty()) sourceAtRun else ""; output.text=if(result.optBoolean("ok")) listOf(result.optString("name"),lastWidget,result.optString("logs")).filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { "Ejecución correcta" } else result.optString("logs") } catch(e:Exception) { output.text="No se pudo interpretar el resultado" }
        stopStudio()
       }
      }
@@ -318,7 +345,7 @@ class BrowserActivity : Activity() {
   page.addView(controls)
   page.addView(title("CONSOLA / VISTA PREVIA",11f,muted).apply { letterSpacing=.1f; setPadding(0,0,0,dp(8)) })
   page.addView(output)
-  page.addView(title("Añadir resultado al inicio",13f,orange).apply { gravity=Gravity.CENTER; setPadding(0,dp(12),0,dp(12)); setOnClickListener { if(lastWidget.isNotEmpty()) { prefs.edit().putString("studio_widget",lastWidget).apply(); output.text="Widget añadido (resultado estático)" } else output.text="Ejecuta un widget primero" } })
+  page.addView(title("Añadir resultado al inicio",13f,orange).apply { gravity=Gravity.CENTER; setPadding(0,dp(12),0,dp(12)); setOnClickListener { if(lastWidget.isNotEmpty()) { prefs.edit().putString("studio_widget",lastWidget).putBoolean("studio_clock",lastSource.trim()== "blank.widget({ name: 'Reloj', render: () => new Date().toLocaleTimeString() });" || lastSource.replace(Regex("\\s+"),"")=="blank.widget({name:'Reloj',render:()=>newDate().toLocaleTimeString()});").apply(); output.text="Widget añadido" } else output.text="Ejecuta un widget primero" } })
  }
  override fun onBackPressed() { if(address.visibility==View.GONE && !overview) { home(); return }; if(overview) { if(web?.url==null) home() else show(); return }; if(!showingHome && web?.canGoBack()==true) web?.goBack() else if(!showingHome) home() else super.onBackPressed() }
  override fun onPause() { val urls=org.json.JSONArray(); val valid=tabs.filter { it.url?.startsWith("http")==true }; valid.forEach { urls.put(it.url) }; prefs.edit().putString("session_urls",urls.toString()).putInt("session_selected",valid.indexOf(web)).apply(); super.onPause() }
