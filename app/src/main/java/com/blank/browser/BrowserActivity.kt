@@ -153,6 +153,7 @@ class BrowserActivity : Activity() {
   add(shield,28)
   add(title("MIS WIDGETS",11f,muted).apply { letterSpacing=0.12f },28)
   add(title("+ Monitor GitHub Actions",14f,orange).apply { gravity=Gravity.CENTER; background=shape(surface); setOnClickListener { prompt("Repositorio público (usuario/repo)","rck1996/Blank") { repo -> if(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repo)) { confirm("Permitir consultas HTTPS a api.github.com","Instalar") { val lib=widgetLibrary(); if(lib.length()<4 || lib.has("github:"+repo)) { lib.put("github:"+repo,org.json.JSONObject().put("name","GitHub Actions").put("repo",repo).put("interval",60)); prefs.edit().putString("widgets_v2",lib.toString()).apply(); home() } else android.widget.Toast.makeText(this@BrowserActivity,"Máximo de cuatro widgets",0).show() } } } } },12,44)
+  add(title("+ Reglas por sitio",14f,orange).apply { gravity=Gravity.CENTER; background=shape(surface); setOnClickListener { siteRules() } },12,44)
   add(title("+ Catálogo de extensiones",14f,orange).apply { gravity=Gravity.CENTER; background=shape(surface); setOnClickListener { extensionCatalog() } },12,44)
   val library=widgetLibrary()
   library.keys().asSequence().toList().forEach { id ->
@@ -160,12 +161,20 @@ class BrowserActivity : Activity() {
    val card=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; background=shape(surface,16); setPadding(dp(16),dp(12),dp(16),dp(12)) }
    val header=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
    header.addView(title(entry.optString("name",id),13f,muted),LinearLayout.LayoutParams(0,-2,1f))
+   header.addView(action("⋯","Configurar extensión") { options("Configurar "+entry.optString("name",id),listOf("Cambiar intervalo","Revocar red","Borrar datos")) { choice ->
+    val updated=widgetLibrary(); val item=updated.optJSONObject(id)
+    if(item!=null) when(choice) {
+     0 -> prompt("Intervalo en segundos","60") { raw -> raw.toIntOrNull()?.let { n -> item.put("interval",n.coerceIn(5,3600)); prefs.edit().putString("widgets_v2",updated.toString()).apply(); home() } }
+     1 -> { item.remove("host"); if(item.has("repo")) item.put("networkRevoked",true); prefs.edit().putString("widgets_v2",updated.toString()).apply(); home() }
+     2 -> confirm("¿Borrar datos de la extensión?","Borrar") { val edit=prefs.edit(); prefs.all.keys.filter { it.startsWith("ext:"+id+":") }.forEach { edit.remove(it) }; edit.apply(); home() }
+    }
+   } },LinearLayout.LayoutParams(dp(36),dp(36)))
    header.addView(action("×","Quitar widget") { confirm("¿Quitar widget?","Quitar") { val updated=widgetLibrary(); updated.remove(id); prefs.edit().putString("widgets_v2",updated.toString()).apply(); home() } },LinearLayout.LayoutParams(dp(36),dp(36)))
    card.addView(header)
    val value=title(entry.optString("value",""),22f).apply { maxLines=6 }
    card.addView(value); add(card,12)
    val interval=entry.optInt("interval",0)
-   if(entry.has("repo")) { card.removeView(value); attachGitHub(card,entry.optString("repo")) } else if(interval>0) attachWidget(value,entry.optString("source"),interval.coerceIn(5,3600),entry.optString("host"))
+   if(entry.has("repo")) { if(entry.optBoolean("networkRevoked")) value.text="Permiso de red revocado" else { card.removeView(value); attachGitHub(card,entry.optString("repo")) } } else if(interval>0) attachWidget(value,entry.optString("source"),interval.coerceIn(5,3600),entry.optString("host"),id)
   }
   if(library.length()==0) prefs.getString("studio_widget",null)?.let { value -> add(title(value,20f).apply { background=shape(surface); setPadding(dp(16),dp(16),dp(16),dp(16)); setOnLongClickListener { prefs.edit().remove("studio_widget").remove("studio_clock").apply(); home(); true } },12) }
   if(prefs.getBoolean("show_note",false)) {
@@ -176,6 +185,19 @@ class BrowserActivity : Activity() {
    }) },12)
   }
   add(title(if(prefs.getBoolean("show_note",false)) "− Quitar notas" else "+ Añadir widget",14f,muted).apply { gravity=Gravity.CENTER; background=shape(surface); setOnClickListener { prefs.edit().putBoolean("show_note",!prefs.getBoolean("show_note",false)).apply(); home() } },12,44)
+ }
+ private fun siteRules() {
+  val rules=org.json.JSONObject(prefs.getString("site_rules","{}") ?: "{}")
+  val names=rules.keys().asSequence().toList()
+  options("Scripts por dominio",listOf("+ Nueva regla")+names) { choice ->
+   if(choice==0) prompt("Dominio exacto","example.com") { host ->
+    val h=host.trim().lowercase()
+    if(Regex("[a-z0-9.-]+").matches(h) && h.contains(".")) {
+     val files=org.json.JSONObject(prefs.getString("studio_files","{}") ?: "{}"); val scripts=files.keys().asSequence().toList()
+     options("Seleccionar script",scripts) { n -> confirm("Ejecutar JavaScript en "+h+". Puede leer y modificar la página y sus datos.","Autorizar") { rules.put(h,files.optString(scripts[n])); prefs.edit().putString("site_rules",rules.toString()).apply() } }
+    }
+   } else confirm("¿Desactivar regla para "+names[choice-1]+"?","Desactivar") { rules.remove(names[choice-1]); prefs.edit().putString("site_rules",rules.toString()).apply() }
+  }
  }
  private fun extensionCatalog() {
   options("Catálogo local",listOf("Reloj digital","Progreso del día","GitHub Actions · API JavaScript")) { choice ->
@@ -234,11 +256,15 @@ class BrowserActivity : Activity() {
   card.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v:View) { card.post(refresh) }; override fun onViewDetachedFromWindow(v:View) { card.removeCallbacks(refresh) } })
   if(card.isAttachedToWindow) card.post(refresh)
  }
- private fun attachWidget(target:TextView,source:String,seconds:Int,host:String="") {
+ private fun attachWidget(target:TextView,source:String,seconds:Int,host:String="",extensionId:String="") {
   if(widgetRunners.size>=4 || source.length>32000) return
   val runner=WebView(this); widgetRunners.add(runner)
   runner.settings.apply { javaScriptEnabled=true; domStorageEnabled=false; allowFileAccess=false; allowContentAccess=false; blockNetworkLoads=true; javaScriptCanOpenWindowsAutomatically=false }
   val code=org.json.JSONObject.quote(source)
+  runner.addJavascriptInterface(object {
+   @android.webkit.JavascriptInterface fun read(key:String):String { if(key.length>100) return ""; return prefs.getString("ext:"+extensionId+":"+key,"") ?: "" }
+   @android.webkit.JavascriptInterface fun write(key:String,value:String):Boolean { if(key.length>100 || value.length>8192 || extensionId.isEmpty()) return false; val prefix="ext:"+extensionId+":"; if(!prefs.contains(prefix+key) && prefs.all.keys.count { it.startsWith(prefix) }>=32) return false; prefs.edit().putString(prefix+key,value).apply(); return true }
+  },"BlankStorage")
   if(host=="api.github.com") runner.addJavascriptInterface(object {
    @android.webkit.JavascriptInterface fun get(url:String):String {
     var c:javax.net.ssl.HttpsURLConnection?=null
@@ -253,7 +279,7 @@ class BrowserActivity : Activity() {
     } catch(e:Exception) { return org.json.JSONObject().put("ok",false).put("error",e.message ?: "Error").toString() } finally { c?.disconnect() }
    }
   },"BlankNetwork")
-  val setup="(function(){try{var w=null;var blank={widget:function(x){w=x;},fetch:async function(url){if(typeof BlankNetwork===\'undefined\')throw Error(\'Sin permiso de red\');var r=JSON.parse(BlankNetwork.get(String(url)));if(!r.ok)throw Error(r.error);return JSON.parse(r.body);}};new Function('blank',"+code+")(blank);window.blankResult=null;window.blankRender=function(){window.blankResult=null;Promise.resolve().then(function(){return w.render();}).then(function(v){window.blankResult=JSON.stringify(v);},function(e){window.blankResult=JSON.stringify('Error: '+String(e));});};return !!w;}catch(e){return false;}})()"
+  val setup="(function(){try{var w=null;var blank={widget:function(x){w=x;},storage:{get:function(k){return BlankStorage.read(String(k));},set:function(k,v){return BlankStorage.write(String(k),String(v));}},fetch:async function(url){if(typeof BlankNetwork===\'undefined\')throw Error(\'Sin permiso de red\');var r=JSON.parse(BlankNetwork.get(String(url)));if(!r.ok)throw Error(r.error);return JSON.parse(r.body);}};new Function('blank',"+code+")(blank);window.blankResult=null;window.blankRender=function(){window.blankResult=null;Promise.resolve().then(function(){return w.render();}).then(function(v){window.blankResult=JSON.stringify(v);},function(e){window.blankResult=JSON.stringify('Error: '+String(e));});};return !!w;}catch(e){return false;}})()"
   val tick=object:Runnable { override fun run() {
    if(!widgetRunners.contains(runner) || !target.isAttachedToWindow) return
    if(!target.isShown || !target.hasWindowFocus()) { target.postDelayed(this,seconds*1000L); return }
@@ -294,7 +320,7 @@ class BrowserActivity : Activity() {
     }
     return null
    }
-   override fun onPageFinished(view:WebView,url:String) { if(view===web && !showingHome && !overview) { syncAddress(); refreshNav() }
+   override fun onPageFinished(view:WebView,url:String) { if(url.startsWith("https://") && view.url==url) { val rules=org.json.JSONObject(prefs.getString("site_rules","{}") ?: "{}"); val script=rules.optString(domain(url).lowercase()); if(script.isNotEmpty()) view.evaluateJavascript("(function(){"+script+"\\n})()",null) }; if(view===web && !showingHome && !overview) { syncAddress(); refreshNav() }
     if(block && (domain(url)=="duckduckgo.com" || domain(url)=="www.duckduckgo.com")) view.evaluateJavascript("(function(){function clean(){document.querySelectorAll(\u0027a,button\u0027).forEach(function(e){var t=(e.innerText||\u0027\u0027).trim();if(/^(Prueba el navegador DuckDuckGo|Try the DuckDuckGo Browser)$/i.test(t)){e.style.display=\u0027none\u0027;}});}clean();new MutationObserver(clean).observe(document.body,{childList:true,subtree:true});})()",null) }
   }
   tabs.add(w); web=w; refreshNav()
