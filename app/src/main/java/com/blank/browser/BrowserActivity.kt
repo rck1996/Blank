@@ -26,6 +26,9 @@ class BrowserActivity : Activity() {
  private lateinit var forwardIcon: View
  private var showingHome=true
  private var overview=false
+ private var studioRunner:WebView?=null
+ private var studioGeneration=0
+ private fun stopStudio() { studioGeneration++; studioRunner?.destroy(); studioRunner=null }
  private val previews=mutableMapOf<WebView,android.graphics.Bitmap>()
  private fun capture(w:WebView?) { if(w==null || w.width<=0 || w.height<=0 || w.parent==null) return; val scale=minOf(1f,320f/w.width,480f/w.height); val b=android.graphics.Bitmap.createBitmap(maxOf(1,(w.width*scale).toInt()),maxOf(1,(w.height*scale).toInt()),android.graphics.Bitmap.Config.RGB_565); val c=android.graphics.Canvas(b); c.scale(scale,scale); w.draw(c); previews.put(w,b) }
  private fun domain(url:String?) = try { android.net.Uri.parse(url ?: "").host ?: "" } catch(e:Exception) { "" }
@@ -96,6 +99,7 @@ class BrowserActivity : Activity() {
  }
  private fun label(title: String,size: Float) { body.addView(TextView(this).apply { text=title; textSize=size; setTextColor(ink); setPadding(20,20,20,20) }) }
  private fun home() {
+  stopStudio()
   if(!overview && !showingHome) capture(web); overview=false; address.visibility=View.VISIBLE; showingHome=true; body.removeAllViews(); address.setText(""); root.requestFocus(); refreshNav()
   val scroll=ScrollView(this).apply { isFillViewport=true }
   val page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(24),dp(42),dp(24),dp(24)) }
@@ -128,6 +132,7 @@ class BrowserActivity : Activity() {
   shield.addView(title(blocked.get().toString(),28f))
   add(shield,28)
   add(title("MIS WIDGETS",11f,muted).apply { letterSpacing=0.12f },28)
+  prefs.getString("studio_widget",null)?.let { value -> add(title(value,20f).apply { background=shape(surface); setPadding(dp(16),dp(16),dp(16),dp(16)); setOnLongClickListener { prefs.edit().remove("studio_widget").apply(); home(); true } },12) }
   if(prefs.getBoolean("show_note",false)) {
    add(EditText(this).apply { hint="Notas rápidas"; textSize=14f; background=shape(surface); setPadding(dp(12),dp(12),dp(12),dp(12)); setText(prefs.getString("note","")); addTextChangedListener(object:TextWatcher {
     override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
@@ -159,8 +164,9 @@ class BrowserActivity : Activity() {
   }
   tabs.add(w); web=w; refreshNav()
  }
- private fun show() { overview=false; address.visibility=View.VISIBLE; showingHome=false; body.removeAllViews(); web?.let { (it.parent as? ViewGroup)?.removeView(it); body.addView(it,LinearLayout.LayoutParams(-1,-1)); syncAddress() }; refreshNav() }
+ private fun show() { stopStudio(); overview=false; address.visibility=View.VISIBLE; showingHome=false; body.removeAllViews(); web?.let { (it.parent as? ViewGroup)?.removeView(it); body.addView(it,LinearLayout.LayoutParams(-1,-1)); syncAddress() }; refreshNav() }
  private fun choose() {
+  stopStudio()
   if(!overview && !showingHome) capture(web)
   overview=true; showingHome=true; root.requestFocus(); address.visibility=View.GONE; body.removeAllViews(); refreshNav()
   val panel=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(20),dp(20),dp(12)) }
@@ -201,15 +207,72 @@ class BrowserActivity : Activity() {
   web?.let { removeTab(it) }; if(web?.url==null) home() else show()
  }
  private fun privacy() {
+  stopStudio(); overview=false; showingHome=false; address.visibility=View.VISIBLE;
   body.removeAllViews(); label("Privacidad",30f); label("Bloqueados: "+blocked.get(),20f)
   body.addView(Switch(this).apply { text="Bloquear dominios publicitarios"; isChecked=block; setOnCheckedChangeListener { _, checked -> block=checked } })
  }
  private fun studio() {
-  body.removeAllViews(); label("blank.studio",30f); label("Editor local. Ejecución deshabilitada en alpha.",14f)
-  val editor=EditText(this).apply { gravity=Gravity.TOP; setText(prefs.getString("script","// Mi script")) }
-  body.addView(editor,LinearLayout.LayoutParams(-1,0,1f))
-  body.addView(Button(this).apply { text="Guardar script"; setOnClickListener { prefs.edit().putString("script",editor.text.toString()).apply(); Toast.makeText(this@BrowserActivity,"Guardado",Toast.LENGTH_SHORT).show() } })
+  stopStudio(); overview=false; showingHome=false; address.visibility=View.GONE; body.removeAllViews(); refreshNav()
+  val page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(16),dp(20),dp(12)) }
+  body.addView(page,LinearLayout.LayoutParams(-1,-1))
+  val heading=android.text.SpannableString("blank.studio.").apply { setSpan(android.text.style.ForegroundColorSpan(orange),12,13,0) }
+  page.addView(title(heading,30f).apply { typeface=Typeface.create("sans-serif-medium",0) })
+  page.addView(title("JavaScript · ejecución local aislada",12f,muted).apply { setPadding(0,dp(8),0,dp(16)) })
+  val files=org.json.JSONObject(prefs.getString("studio_files","{}") ?: "{}")
+  if(files.length()==0) files.put("mi-widget.js",prefs.getString("script","// Mi script")?.takeUnless { it=="// Mi script" } ?: "blank.widget({ name: 'Reloj', render: () => new Date().toLocaleTimeString() });")
+  var current=prefs.getString("studio_current","mi-widget.js") ?: "mi-widget.js"
+  if(!files.has(current)) current=files.keys().next()
+  val toolbar=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
+  val filename=title(current,14f).apply { gravity=Gravity.CENTER_VERTICAL }
+  toolbar.addView(filename,LinearLayout.LayoutParams(0,dp(44),1f))
+  page.addView(toolbar)
+  val editor=EditText(this).apply {
+   gravity=Gravity.TOP or Gravity.START; setTextColor(ink); setHintTextColor(muted); textSize=13f; typeface=Typeface.MONOSPACE
+   background=shape(surface); setPadding(dp(12),dp(12),dp(12),dp(12)); inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+   setText(files.optString(current)); setHorizontallyScrolling(true)
+  }
+  val output=title("Sin ejecutar",13f,muted).apply { setPadding(dp(12),dp(12),dp(12),dp(12)); background=shape(surface); maxLines=5 }
+  fun save() { files.put(current,editor.text.toString()); prefs.edit().putString("studio_files",files.toString()).putString("studio_current",current).apply() }
+  fun selectFile(name:String) { save(); current=name; filename.text=name; editor.setText(files.optString(name)); save() }
+  filename.setOnClickListener { save(); val names=files.keys().asSequence().toList(); AlertDialog.Builder(this).setItems(names.toTypedArray()) { _,i->selectFile(names[i]) }.show() }
+  toolbar.addView(action("+","Nuevo script") {
+   val field=EditText(this).apply { hint="nombre.js"; setSingleLine() }
+   AlertDialog.Builder(this).setTitle("Nuevo script").setView(field).setPositiveButton("Crear") { _,_-> val name=field.text.toString().trim(); if(name.isNotEmpty() && !files.has(name)) { files.put(name,"// Nuevo script"); selectFile(name) } }.setNegativeButton("Cancelar",null).show()
+  },LinearLayout.LayoutParams(dp(44),dp(44)))
+  toolbar.addView(action("×","Eliminar script") {
+   if(files.length()>1) { AlertDialog.Builder(this).setTitle("¿Eliminar "+current+"?").setPositiveButton("Eliminar") { _,_-> files.remove(current); current=files.keys().next(); filename.text=current; editor.setText(files.optString(current)); save() }.setNegativeButton("Cancelar",null).show() }
+  },LinearLayout.LayoutParams(dp(44),dp(44)))
+  page.addView(editor,LinearLayout.LayoutParams(-1,0,1f))
+  val controls=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
+  fun control(name:String,color:Int,fg:Int,run:()->Unit) { controls.addView(title(name,14f,fg).apply { gravity=Gravity.CENTER; background=shape(color); setOnClickListener { run() } },LinearLayout.LayoutParams(0,dp(44),1f).apply { setMargins(dp(3),dp(10),dp(3),dp(10)) }) }
+  control("Guardar",surface,ink) { save(); output.text="Guardado localmente" }
+  var lastWidget=""
+  control("Ejecutar",orange,0xffffffff.toInt()) {
+   save(); stopStudio(); lastWidget=""; output.text="Ejecutando…"
+   val token=studioGeneration
+   val runner=WebView(this); studioRunner=runner
+   runner.settings.apply { javaScriptEnabled=true; domStorageEnabled=false; allowFileAccess=false; allowContentAccess=false; blockNetworkLoads=true; javaScriptCanOpenWindowsAutomatically=false }
+   runner.webViewClient=object:WebViewClient() {
+    override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest)=true
+    override fun onPageFinished(view:WebView,url:String) {
+     if(token!=studioGeneration) return
+     val code=org.json.JSONObject.quote(editor.text.toString())
+     val js="(function(){var logs=[],widget=null;var blank={widget:function(w){widget=w;}};var console={log:function(){logs.push(Array.from(arguments).join(' '));}};try{(new Function('blank','console',"+code+"))(blank,console);return JSON.stringify({ok:true,logs:logs.join('\\n'),widget:widget?String(widget.render()):'',name:widget?String(widget.name||'Widget'):''});}catch(e){return JSON.stringify({ok:false,logs:String(e)});}})()"
+     view.evaluateJavascript(js) { raw ->
+      if(token==studioGeneration) {
+       try { val decoded=org.json.JSONTokener(raw).nextValue() as String; val result=org.json.JSONObject(decoded); lastWidget=if(result.optBoolean("ok")) result.optString("widget").take(1000) else ""; output.text=if(result.optBoolean("ok")) listOf(result.optString("name"),lastWidget,result.optString("logs")).filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { "Ejecución correcta" } else result.optString("logs") } catch(e:Exception) { output.text="No se pudo interpretar el resultado" }
+       stopStudio()
+      }
+     }
+    }
+   }
+   runner.loadDataWithBaseURL(null,"<html><head><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-eval'\"></head><body></body></html>","text/html","UTF-8",null)
+  }
+  page.addView(controls)
+  page.addView(title("CONSOLA / VISTA PREVIA",11f,muted).apply { letterSpacing=.1f; setPadding(0,0,0,dp(8)) })
+  page.addView(output)
+  page.addView(title("Añadir resultado al inicio",13f,orange).apply { gravity=Gravity.CENTER; setPadding(0,dp(12),0,dp(12)); setOnClickListener { if(lastWidget.isNotEmpty()) { prefs.edit().putString("studio_widget",lastWidget).apply(); output.text="Widget añadido (resultado estático)" } else output.text="Ejecuta un widget primero" } })
  }
  override fun onBackPressed() { if(overview) { if(web?.url==null) home() else show(); return }; if(!showingHome && web?.canGoBack()==true) web?.goBack() else if(!showingHome) home() else super.onBackPressed() }
- override fun onDestroy() { tabs.forEach { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; super.onDestroy() }
+ override fun onDestroy() { stopStudio(); tabs.forEach { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; super.onDestroy() }
 }
