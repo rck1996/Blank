@@ -254,6 +254,8 @@ class BrowserActivity : Activity() {
   card.addView(title(repo,13f,muted)); card.addView(title("Configurar acceso privado",12f,orange).apply { setPadding(0,dp(8),0,dp(8)); setOnClickListener { configureGitHub(repo) } }); card.addView(rows)
   val status=title("Consultando…",12f,muted); card.addView(status)
   var busy=false
+  var initialized=false
+  val previous=mutableMapOf<Long,String>()
   val refresh=object:Runnable { override fun run() {
    if(!card.isAttachedToWindow) return
    if(!card.hasWindowFocus() || busy) { card.postDelayed(this,60000); return }
@@ -265,7 +267,7 @@ class BrowserActivity : Activity() {
      connection=c; c.instanceFollowRedirects=false; c.connectTimeout=8000; c.readTimeout=8000
      c.setRequestProperty("Accept","application/vnd.github+json"); c.setRequestProperty("User-Agent","blank-browser"); githubToken(repo)?.let { c.setRequestProperty("Authorization","Bearer "+it) }
      if(c.responseCode!=200) throw java.io.IOException("HTTP "+c.responseCode)
-     val data=c.inputStream.bufferedReader().use { it.readText() }
+     val data=c.inputStream.bufferedReader().use { reader -> val buf=CharArray(4096); val out=StringBuilder(); while(true) { val n=reader.read(buf); if(n<0) break; if(out.length+n>500000) throw java.io.IOException("Respuesta demasiado grande"); out.append(buf,0,n) }; out.toString() }
      val runs=org.json.JSONObject(data).getJSONArray("workflow_runs")
      runOnUiThread {
       if(card.isAttachedToWindow) {
@@ -276,9 +278,13 @@ class BrowserActivity : Activity() {
         val line=LinearLayout(this@BrowserActivity).apply { orientation=LinearLayout.VERTICAL; setPadding(0,dp(8),0,dp(8)) }
         line.addView(title(run.optString("name"),15f)); line.addView(title(run.optString("head_branch")+" · "+state,12f,color))
         val id=run.optLong("id")
+        if(initialized && previous[id]!=null && previous[id]!=state && state in listOf("success","failure","cancelled","timed_out")) Toast.makeText(this@BrowserActivity,repo+" · "+run.optString("name")+" · "+state,Toast.LENGTH_LONG).show()
+        previous[id]=state
+        if(state=="success") line.addView(title("Ver APK y artefactos",12f,orange).apply { setPadding(0,dp(6),0,dp(4)); setOnClickListener { newTab(); web?.loadUrl("https://github.com/"+repo+"/actions/runs/"+id+"#artifacts"); show() } })
         line.setOnClickListener { if(id>0) { newTab(); web?.loadUrl("https://github.com/"+repo+"/actions/runs/"+id); show() } }
         rows.addView(line)
        }
+       initialized=true; previous.keys.retainAll((0 until runs.length()).map { runs.getJSONObject(it).optLong("id") }.toSet())
        status.text=if(runs.length()==0) "Sin ejecuciones" else "Actualizado "+java.text.DateFormat.getTimeInstance().format(java.util.Date())
       }
      }
