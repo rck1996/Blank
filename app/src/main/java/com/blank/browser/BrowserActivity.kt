@@ -20,6 +20,7 @@ class BrowserActivity : Activity() {
  private lateinit var root: LinearLayout
  private lateinit var body: LinearLayout
  private lateinit var address: EditText
+ private lateinit var navBar: LinearLayout
  private lateinit var tabIcon: View
  private lateinit var backIcon: View
  private lateinit var forwardIcon: View
@@ -69,7 +70,7 @@ class BrowserActivity : Activity() {
   root.addView(address,LinearLayout.LayoutParams(-1,dp(46)).apply { setMargins(dp(16),dp(6),dp(16),dp(4)) })
   root.addView(View(this).apply { setBackgroundColor(surface) },LinearLayout.LayoutParams(-1,dp(1)))
   val bar=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(dp(8),0,dp(8),0) }
-  root.addView(bar,LinearLayout.LayoutParams(-1,dp(54)))
+  navBar=bar; root.addView(bar,LinearLayout.LayoutParams(-1,dp(54)))
   fun nav(t:String,d:String,a:()->Unit):View {
    val v=object:View(this) {
     override fun onDraw(c:android.graphics.Canvas) {
@@ -93,6 +94,7 @@ class BrowserActivity : Activity() {
   tabIcon=nav("tabs","Pestañas") { choose() }
   nav("more","Más") { options("blank.",listOf("Privacidad","blank.studio","Nueva pestaña","Cerrar pestaña",if(dark) "Modo claro" else "Modo oscuro")) { i -> when(i) { 0->privacy(); 1->studio(); 2->{newTab();home()}; 3->closeTab(); 4->{prefs.edit().putBoolean("dark",!dark).apply(); recreate()} } } }
   home()
+  try { val saved=org.json.JSONArray(prefs.getString("session_urls","[]") ?: "[]"); for(i in 0 until saved.length()) { val url=saved.optString(i); if(url.startsWith("https://") || url.startsWith("http://")) { newTab(); web?.loadUrl(url) } }; val selected=prefs.getInt("session_selected",-1); if(selected in tabs.indices) web=tabs[selected]; refreshNav() } catch(_:Exception) {}
  }
  private fun sheet(heading:String, content:(LinearLayout,Dialog)->Unit) {
   val dialog=Dialog(this)
@@ -116,7 +118,7 @@ class BrowserActivity : Activity() {
  } }
  private fun home() {
   stopStudio()
-  if(!overview && !showingHome) capture(web); overview=false; address.visibility=View.VISIBLE; showingHome=true; body.removeAllViews(); address.setText(""); root.requestFocus(); refreshNav()
+  if(!overview && !showingHome) capture(web); overview=false; navBar.visibility=View.VISIBLE; address.visibility=View.VISIBLE; showingHome=true; body.removeAllViews(); address.setText(""); root.requestFocus(); refreshNav()
   val scroll=ScrollView(this).apply { isFillViewport=true }
   val page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(24),dp(42),dp(24),dp(24)) }
   body.addView(scroll,LinearLayout.LayoutParams(-1,-1)); scroll.addView(page)
@@ -183,7 +185,7 @@ class BrowserActivity : Activity() {
  private fun choose() {
   stopStudio()
   if(!overview && !showingHome) capture(web)
-  overview=true; showingHome=true; root.requestFocus(); address.visibility=View.GONE; body.removeAllViews(); refreshNav()
+  overview=true; navBar.visibility=View.GONE; showingHome=true; root.requestFocus(); address.visibility=View.GONE; body.removeAllViews(); refreshNav()
   val panel=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(20),dp(20),dp(12)) }
   body.addView(panel,LinearLayout.LayoutParams(-1,-1))
   val header=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
@@ -197,10 +199,13 @@ class BrowserActivity : Activity() {
    pair.forEach { w ->
     val tile=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(2),dp(2),dp(2),dp(2)); background=shape(surface,14).apply { if(w===web) setStroke(dp(2),orange) } }
     val top=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(dp(8),0,dp(4),0) }
+    w.favicon?.let { icon -> top.addView(ImageView(this).apply { setImageBitmap(icon); contentDescription="Icono del sitio" },LinearLayout.LayoutParams(dp(18),dp(18)).apply { rightMargin=dp(6) }) }
     top.addView(title(w.title ?: "Nueva pestaña",12f).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END },LinearLayout.LayoutParams(0,-2,1f))
     top.addView(action("×","Cerrar pestaña") { removeTab(w); choose() },LinearLayout.LayoutParams(dp(36),dp(40)))
     tile.addView(top)
-    val preview=ImageView(this).apply { setBackgroundColor(cream); scaleType=ImageView.ScaleType.FIT_START; setImageBitmap(previews[w]); contentDescription="Vista previa"; setOnClickListener { web=w; if(w.url==null) home() else show() } }
+    val preview=ImageView(this).apply { setBackgroundColor(cream); scaleType=ImageView.ScaleType.CENTER_CROP; setImageBitmap(previews[w]); contentDescription="Vista previa"; setOnClickListener { web=w; if(w.url==null) home() else show() } }
+    var startX=0f; var startY=0f
+    preview.setOnTouchListener { v,event -> when(event.actionMasked) { android.view.MotionEvent.ACTION_DOWN -> { startX=event.x; startY=event.y; true }; android.view.MotionEvent.ACTION_UP -> { val dx=event.x-startX; val dy=event.y-startY; if(kotlin.math.abs(dx)>dp(65) && kotlin.math.abs(dx)>kotlin.math.abs(dy)) { removeTab(w); choose() } else if(kotlin.math.abs(dx)<dp(12) && kotlin.math.abs(dy)<dp(12)) v.performClick(); true }; else -> true } }
     tile.addView(preview,LinearLayout.LayoutParams(-1,dp(190)))
     tile.addView(title(domain(w.url).ifEmpty { "blank." },11f,muted).apply { setPadding(dp(8),dp(10),dp(8),dp(10)); maxLines=1; setOnClickListener { web=w; if(w.url==null) home() else show() } })
     row.addView(tile,LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(dp(4),0,dp(4),dp(12)) })
@@ -222,7 +227,7 @@ class BrowserActivity : Activity() {
   web?.let { removeTab(it) }; if(web?.url==null) home() else show()
  }
  private fun privacy() {
-  stopStudio(); overview=false; showingHome=true; address.visibility=View.GONE; body.removeAllViews(); refreshNav()
+  stopStudio(); overview=false; navBar.visibility=View.VISIBLE; showingHome=true; address.visibility=View.GONE; body.removeAllViews(); refreshNav()
   val page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(24),dp(24),dp(24),dp(24)) }
   body.addView(page,LinearLayout.LayoutParams(-1,-1))
   page.addView(title("Privacidad",30f))
@@ -241,7 +246,7 @@ class BrowserActivity : Activity() {
   page.addView(title(heading,30f).apply { typeface=Typeface.create("sans-serif-medium",0) })
   page.addView(title("JavaScript · ejecución local aislada",12f,muted).apply { setPadding(0,dp(8),0,dp(16)) })
   val files=org.json.JSONObject(prefs.getString("studio_files","{}") ?: "{}")
-  if(files.length()==0) files.put("mi-widget.js",prefs.getString("script","// Mi script")?.takeUnless { it=="// Mi script" } ?: "blank.widget({ name: 'Reloj', render: () => new Date().toLocaleTimeString() });")
+  if(files.length()==0) files.put("mi-widget.js",prefs.getString("script","// Mi script")?.takeUnless { it=="// Mi script" } ?: "blank.widget({\n  name: 'Reloj',\n  render: () => new Date()\n    .toLocaleTimeString()\n});")
   var current=prefs.getString("studio_current","mi-widget.js") ?: "mi-widget.js"
   if(!files.has(current)) current=files.keys().next()
   val toolbar=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
@@ -251,7 +256,7 @@ class BrowserActivity : Activity() {
   val editor=EditText(this).apply {
    gravity=Gravity.TOP or Gravity.START; setTextColor(ink); setHintTextColor(muted); textSize=13f; typeface=Typeface.MONOSPACE
    background=shape(surface); setPadding(dp(12),dp(12),dp(12),dp(12)); inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-   setText(files.optString(current)); setHorizontallyScrolling(true)
+   setText(files.optString(current)); setHorizontallyScrolling(false)
   }
   val output=title("Sin ejecutar",13f,muted).apply { setPadding(dp(12),dp(12),dp(12),dp(12)); background=shape(surface); maxLines=5 }
   fun save() { files.put(current,editor.text.toString()); prefs.edit().putString("studio_files",files.toString()).putString("studio_current",current).apply() }
@@ -263,7 +268,28 @@ class BrowserActivity : Activity() {
   toolbar.addView(action("×","Eliminar script") {
    if(files.length()>1) { confirm("¿Eliminar "+current+"?","Eliminar") { files.remove(current); current=files.keys().next(); filename.text=current; editor.setText(files.optString(current)); save() } }
   },LinearLayout.LayoutParams(dp(44),dp(44)))
-  page.addView(editor,LinearLayout.LayoutParams(-1,0,1f))
+  val codeRow=LinearLayout(this).apply { background=shape(surface); gravity=Gravity.TOP }
+  val numbers=title("1",12f,muted).apply { typeface=Typeface.MONOSPACE; setPadding(dp(8),dp(12),dp(4),0) }
+  codeRow.addView(numbers,LinearLayout.LayoutParams(dp(34),-1))
+  codeRow.addView(editor,LinearLayout.LayoutParams(0,-1,1f))
+  page.addView(codeRow,LinearLayout.LayoutParams(-1,0,1f))
+  fun highlight() {
+   val e=editor.text
+   numbers.text=(1..(e.count { it=='\n' }+1)).joinToString("\n")
+   e.getSpans(0,e.length,android.text.style.ForegroundColorSpan::class.java).forEach { e.removeSpan(it) }
+   val rules=listOf(Regex("\\b(const|let|var|return|function|new|if|else|true|false|null)\\b") to orange,Regex("//[^\\n]*") to muted,Regex("'[^'\\n]*'|\"[^\"\\n]*\"") to (if(dark) 0xffa9c88c.toInt() else 0xff53743d.toInt()))
+   rules.forEach { (pattern,color) -> pattern.findAll(e).forEach { m -> e.setSpan(android.text.style.ForegroundColorSpan(color),m.range.first,m.range.last+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) } }
+  }
+  editor.addTextChangedListener(object:TextWatcher {
+   override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
+   override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) {}
+   override fun afterTextChanged(s:Editable?) { highlight() }
+  })
+  editor.setOnScrollChangeListener { _,_,y,_,_ -> numbers.scrollTo(0,y) }
+  highlight()
+  val symbols=LinearLayout(this)
+  listOf("Tab","{","}","(",")",";","=").forEach { symbol -> symbols.addView(action(symbol,"Insertar "+symbol) { val start=editor.selectionStart.coerceAtLeast(0); val end=editor.selectionEnd.coerceAtLeast(0); editor.text.replace(minOf(start,end),maxOf(start,end),if(symbol=="Tab") "  " else symbol) }.apply { textSize=14f },LinearLayout.LayoutParams(0,dp(38),1f)) }
+  page.addView(symbols)
   val controls=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
   fun control(name:String,color:Int,fg:Int,run:()->Unit) { controls.addView(title(name,14f,fg).apply { gravity=Gravity.CENTER; background=shape(color); setOnClickListener { run() } },LinearLayout.LayoutParams(0,dp(44),1f).apply { setMargins(dp(3),dp(10),dp(3),dp(10)) }) }
   control("Guardar",surface,ink) { save(); output.text="Guardado localmente" }
@@ -295,5 +321,6 @@ class BrowserActivity : Activity() {
   page.addView(title("Añadir resultado al inicio",13f,orange).apply { gravity=Gravity.CENTER; setPadding(0,dp(12),0,dp(12)); setOnClickListener { if(lastWidget.isNotEmpty()) { prefs.edit().putString("studio_widget",lastWidget).apply(); output.text="Widget añadido (resultado estático)" } else output.text="Ejecuta un widget primero" } })
  }
  override fun onBackPressed() { if(address.visibility==View.GONE && !overview) { home(); return }; if(overview) { if(web?.url==null) home() else show(); return }; if(!showingHome && web?.canGoBack()==true) web?.goBack() else if(!showingHome) home() else super.onBackPressed() }
+ override fun onPause() { val urls=org.json.JSONArray(); val valid=tabs.filter { it.url?.startsWith("http")==true }; valid.forEach { urls.put(it.url) }; prefs.edit().putString("session_urls",urls.toString()).putInt("session_selected",valid.indexOf(web)).apply(); super.onPause() }
  override fun onDestroy() { stopStudio(); tabs.forEach { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; super.onDestroy() }
 }
