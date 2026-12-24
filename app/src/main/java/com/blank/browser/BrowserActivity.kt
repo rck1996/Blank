@@ -39,7 +39,7 @@ class BrowserActivity : Activity() {
   button(bar,"Inicio") { home() }
   button(bar,"Tabs") { choose() }
   button(bar,"Escudo") { privacy() }
-  button(bar,"Studio") { studio() }
+  button(bar,"Más") { menu() }
   home()
  }
  private fun button(parent: LinearLayout, title: String, action: () -> Unit) {
@@ -71,14 +71,46 @@ class BrowserActivity : Activity() {
     }
     return null
    }
-   override fun onPageFinished(view:WebView,url:String) { if(view===web) address.setText(url) }
+   override fun onPageFinished(view:WebView,url:String) { if(view===web) address.setText(url); if(url.startsWith("https://")) remember("history",url) }
   }
   tabs.add(w); web=w
  }
- private fun show() { body.removeAllViews(); web?.let { (it.parent as? ViewGroup)?.removeView(it); body.addView(it,LinearLayout.LayoutParams(-1,-1)) } }
+ private fun show() { body.removeAllViews(); web?.let { address.setText(it.url ?: ""); (it.parent as? ViewGroup)?.removeView(it); body.addView(it,LinearLayout.LayoutParams(-1,-1)) } }
  private fun choose() {
   val names=tabs.map { it.title ?: "Nueva pestaña" } + "+ Nueva pestaña"
   AlertDialog.Builder(this).setItems(names.toTypedArray()) { _, i -> if(i==tabs.size) newTab() else web=tabs[i]; show() }.show()
+ }
+ private fun entries(key:String):List<String> {
+  val a=org.json.JSONArray(prefs.getString(key,"[]") ?: "[]")
+  return (0 until a.length()).map { a.getString(it) }
+ }
+ private fun remember(key:String,url:String) {
+  val items=(listOf(url)+entries(key).filter { it!=url }).take(200)
+  prefs.edit().putString(key,org.json.JSONArray(items).toString()).apply()
+ }
+ private fun library(key:String,title:String) {
+  val items=entries(key)
+  AlertDialog.Builder(this).setTitle(title).setItems(items.toTypedArray()) { _,i -> navigate(items[i]) }.setNegativeButton("Cerrar",null).setNeutralButton("Limpiar") { _,_ -> prefs.edit().remove(key).apply() }.show()
+ }
+ private fun closeTab() {
+  val w=web ?: return
+  val index=tabs.indexOf(w)
+  (w.parent as? ViewGroup)?.removeView(w); tabs.remove(w); w.destroy()
+  web=tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))
+  if(web==null) home() else show()
+ }
+ private fun menu() {
+  val items=arrayOf("Recargar","Avanzar","Cerrar pestaña","Guardar favorito","Favoritos","Historial","Compartir URL","Studio")
+  AlertDialog.Builder(this).setItems(items) { _,i -> when(i) {
+   0 -> web?.reload()
+   1 -> web?.goForward()
+   2 -> closeTab()
+   3 -> web?.url?.let { remember("bookmarks",it); Toast.makeText(this,"Favorito guardado",Toast.LENGTH_SHORT).show() }
+   4 -> library("bookmarks","Favoritos")
+   5 -> library("history","Historial")
+   6 -> web?.url?.let { startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply { type="text/plain"; putExtra(android.content.Intent.EXTRA_TEXT,it) },"Compartir")) }
+   7 -> studio()
+  } }.show()
  }
  private fun privacy() {
   body.removeAllViews(); label("Privacidad",30f); label("Bloqueados: "+blocked.get(),20f)
