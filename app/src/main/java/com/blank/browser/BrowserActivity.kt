@@ -152,6 +152,7 @@ class BrowserActivity : Activity() {
   shield.addView(title(blocked.get().toString(),28f))
   add(shield,28)
   add(title("MIS WIDGETS",11f,muted).apply { letterSpacing=0.12f },28)
+  add(title("+ Monitor GitHub Actions",14f,orange).apply { gravity=Gravity.CENTER; background=shape(surface); setOnClickListener { prompt("Repositorio público (usuario/repo)","rck1996/Blank") { repo -> if(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repo)) { confirm("Permitir consultas HTTPS a api.github.com","Instalar") { val lib=widgetLibrary(); if(lib.length()<4 || lib.has("github:"+repo)) { lib.put("github:"+repo,org.json.JSONObject().put("name","GitHub Actions").put("repo",repo).put("interval",60)); prefs.edit().putString("widgets_v2",lib.toString()).apply(); home() } else android.widget.Toast.makeText(this@BrowserActivity,"Máximo de cuatro widgets",0).show() } } } } },12,44)
   val library=widgetLibrary()
   library.keys().asSequence().toList().forEach { id ->
    val entry=library.optJSONObject(id) ?: return@forEach
@@ -163,7 +164,7 @@ class BrowserActivity : Activity() {
    val value=title(entry.optString("value",""),22f).apply { maxLines=6 }
    card.addView(value); add(card,12)
    val interval=entry.optInt("interval",0)
-   if(interval>0) attachWidget(value,entry.optString("source"),interval.coerceIn(5,3600))
+   if(entry.has("repo")) { card.removeView(value); attachGitHub(card,entry.optString("repo")) } else if(interval>0) attachWidget(value,entry.optString("source"),interval.coerceIn(5,3600))
   }
   if(library.length()==0) prefs.getString("studio_widget",null)?.let { value -> add(title(value,20f).apply { background=shape(surface); setPadding(dp(16),dp(16),dp(16),dp(16)); setOnLongClickListener { prefs.edit().remove("studio_widget").remove("studio_clock").apply(); home(); true } },12) }
   if(prefs.getBoolean("show_note",false)) {
@@ -174,6 +175,47 @@ class BrowserActivity : Activity() {
    }) },12)
   }
   add(title(if(prefs.getBoolean("show_note",false)) "− Quitar notas" else "+ Añadir widget",14f,muted).apply { gravity=Gravity.CENTER; background=shape(surface); setOnClickListener { prefs.edit().putBoolean("show_note",!prefs.getBoolean("show_note",false)).apply(); home() } },12,44)
+ }
+ private fun attachGitHub(card:LinearLayout,repo:String) {
+  if(!Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repo)) return
+  val rows=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+  card.addView(title(repo,13f,muted)); card.addView(rows)
+  val status=title("Consultando…",12f,muted); card.addView(status)
+  var busy=false
+  val refresh=object:Runnable { override fun run() {
+   if(!card.isAttachedToWindow) return
+   if(!card.hasWindowFocus() || busy) { card.postDelayed(this,60000); return }
+   busy=true
+   Thread {
+    var connection:javax.net.ssl.HttpsURLConnection?=null
+    try {
+     val c=java.net.URL("https://api.github.com/repos/"+repo+"/actions/runs?per_page=5").openConnection() as javax.net.ssl.HttpsURLConnection
+     connection=c; c.instanceFollowRedirects=false; c.connectTimeout=8000; c.readTimeout=8000
+     c.setRequestProperty("Accept","application/vnd.github+json"); c.setRequestProperty("User-Agent","blank-browser")
+     if(c.responseCode!=200) throw java.io.IOException("HTTP "+c.responseCode)
+     val data=c.inputStream.bufferedReader().use { it.readText() }
+     val runs=org.json.JSONObject(data).getJSONArray("workflow_runs")
+     runOnUiThread {
+      if(card.isAttachedToWindow) {
+       rows.removeAllViews()
+       for(j in 0 until runs.length()) {
+        val run=runs.getJSONObject(j); val state=run.optString("conclusion").takeUnless { it=="null" || it.isEmpty() } ?: run.optString("status")
+        val color=when(state) { "success" -> 0xff54865b.toInt(); "failure","cancelled" -> 0xffc64e43.toInt(); else -> orange }
+        val line=LinearLayout(this@BrowserActivity).apply { orientation=LinearLayout.VERTICAL; setPadding(0,dp(8),0,dp(8)) }
+        line.addView(title(run.optString("name"),15f)); line.addView(title(run.optString("head_branch")+" · "+state,12f,color))
+        val id=run.optLong("id")
+        line.setOnClickListener { if(id>0) { newTab(); web?.loadUrl("https://github.com/"+repo+"/actions/runs/"+id); show() } }
+        rows.addView(line)
+       }
+       status.text=if(runs.length()==0) "Sin ejecuciones" else "Actualizado "+java.text.DateFormat.getTimeInstance().format(java.util.Date())
+      }
+     }
+    } catch(e:Exception) { runOnUiThread { if(card.isAttachedToWindow) status.text="No disponible: "+(e.message ?: "Error") } }
+    finally { connection?.disconnect(); runOnUiThread { busy=false; if(card.isAttachedToWindow) card.postDelayed(this,60000) } }
+   }.start()
+  } }
+  card.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v:View) { card.post(refresh) }; override fun onViewDetachedFromWindow(v:View) { card.removeCallbacks(refresh) } })
+  if(card.isAttachedToWindow) card.post(refresh)
  }
  private fun attachWidget(target:TextView,source:String,seconds:Int) {
   if(widgetRunners.size>=4 || source.length>32000) return
