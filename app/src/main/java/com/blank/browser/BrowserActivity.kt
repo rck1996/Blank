@@ -153,8 +153,7 @@ class BrowserActivity : Activity() {
   add(shield,28)
   add(title("MIS WIDGETS",11f,muted).apply { letterSpacing=0.12f },28)
   add(title("+ Monitor GitHub Actions",14f,orange).apply { gravity=Gravity.CENTER; background=shape(surface); setOnClickListener { prompt("Repositorio público (usuario/repo)","rck1996/Blank") { repo -> if(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repo)) { confirm("Permitir consultas HTTPS a api.github.com","Instalar") { val lib=widgetLibrary(); if(lib.length()<4 || lib.has("github:"+repo)) { lib.put("github:"+repo,org.json.JSONObject().put("name","GitHub Actions").put("repo",repo).put("interval",60)); prefs.edit().putString("widgets_v2",lib.toString()).apply(); home() } else android.widget.Toast.makeText(this@BrowserActivity,"Máximo de cuatro widgets",0).show() } } } } },12,44)
-  add(title("+ Reglas por sitio",14f,orange).apply { gravity=Gravity.CENTER; background=shape(surface); setOnClickListener { siteRules() } },12,44)
-  add(title("+ Catálogo de extensiones",14f,orange).apply { gravity=Gravity.CENTER; background=shape(surface); setOnClickListener { extensionCatalog() } },12,44)
+  add(title("Extensiones  ·  Gestionar",13f,muted).apply { gravity=Gravity.CENTER; setOnClickListener { options("Extensiones",listOf("Catálogo","Reglas por sitio")) { n -> if(n==0) extensionCatalog() else siteRules() } } },8,32)
   val library=widgetLibrary()
   library.keys().asSequence().toList().forEach { id ->
    val entry=library.optJSONObject(id) ?: return@forEach
@@ -252,7 +251,7 @@ class BrowserActivity : Activity() {
  private fun attachGitHub(card:LinearLayout,repo:String) {
   if(!Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repo)) return
   val rows=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
-  card.addView(title(repo,13f,muted)); card.addView(title("Configurar acceso privado",12f,orange).apply { setPadding(0,dp(8),0,dp(8)); setOnClickListener { configureGitHub(repo) } }); card.addView(rows)
+  val repoRow=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }; repoRow.addView(title(repo,13f,muted),LinearLayout.LayoutParams(0,-2,1f)); repoRow.addView(action("⋯","Opciones GitHub") { options("GitHub Actions",listOf("Configurar acceso privado","Ver historial","Mostrar 3 ejecuciones","Mostrar 5 ejecuciones")) { n -> when(n) { 0 -> configureGitHub(repo); 1 -> { newTab(); web?.loadUrl("https://github.com/"+repo+"/actions"); show() }; else -> { prefs.edit().putInt("github_count:"+repo,if(n==2) 3 else 5).apply(); home() } } } },LinearLayout.LayoutParams(dp(36),dp(32))); card.addView(repoRow); card.addView(rows)
   val status=title("Consultando…",12f,muted); card.addView(status)
   var busy=false
   var initialized=false
@@ -274,16 +273,21 @@ class BrowserActivity : Activity() {
      runOnUiThread {
       if(card.isAttachedToWindow) {
        rows.removeAllViews()
-       for(j in 0 until runs.length()) {
+       for(j in 0 until minOf(runs.length(),prefs.getInt("github_count:"+repo,3))) {
         val run=runs.getJSONObject(j); val state=run.optString("conclusion").takeUnless { it=="null" || it.isEmpty() } ?: run.optString("status")
         val color=when(state) { "success" -> 0xff54865b.toInt(); "failure","cancelled" -> 0xffc64e43.toInt(); else -> orange }
-        val line=LinearLayout(this@BrowserActivity).apply { orientation=LinearLayout.VERTICAL; setPadding(0,dp(8),0,dp(8)) }
-        line.addView(title(run.optString("name"),15f)); line.addView(title(run.optString("head_branch")+" · "+state,12f,color))
+        val line=LinearLayout(this@BrowserActivity).apply { gravity=Gravity.CENTER_VERTICAL; setPadding(0,dp(6),0,dp(6)) }
         val id=run.optLong("id")
         if(initialized && previous[id]!=null && previous[id]!=state && state in listOf("success","failure","cancelled","timed_out")) Toast.makeText(this@BrowserActivity,repo+" · "+run.optString("name")+" · "+state,Toast.LENGTH_LONG).show()
         previous[id]=state
-        if(state=="success") line.addView(title("Ver APK y artefactos",12f,orange).apply { setPadding(0,dp(6),0,dp(4)); setOnClickListener { newTab(); web?.loadUrl("https://github.com/"+repo+"/actions/runs/"+id+"#artifacts"); show() } })
-        line.setOnClickListener { if(id>0) { newTab(); web?.loadUrl("https://github.com/"+repo+"/actions/runs/"+id); show() } }
+        line.addView(title(when(state) { "success" -> "✓"; "failure","cancelled" -> "×"; else -> "◷" },20f,color).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(dp(28),dp(40)))
+        val details=LinearLayout(this@BrowserActivity).apply { orientation=LinearLayout.VERTICAL }
+        details.addView(title(run.optString("name")+" #"+run.optString("run_number"),14f))
+        val date=run.optString("created_at").replace("T"," ").take(16)
+        details.addView(title(run.optString("head_branch")+" · "+date,11f,muted))
+        line.addView(details,LinearLayout.LayoutParams(0,-2,1f))
+        if(state=="success") line.addView(action("↓","Ver APK y artefactos") { newTab(); web?.loadUrl("https://github.com/"+repo+"/actions/runs/"+id+"#artifacts"); show() },LinearLayout.LayoutParams(dp(36),dp(40)))
+        details.setOnClickListener { if(id>0) { newTab(); web?.loadUrl("https://github.com/"+repo+"/actions/runs/"+id); show() } }
         rows.addView(line)
        }
        initialized=true; previous.keys.retainAll((0 until runs.length()).map { runs.getJSONObject(it).optLong("id") }.toSet())
