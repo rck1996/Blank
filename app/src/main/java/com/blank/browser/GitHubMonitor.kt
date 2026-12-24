@@ -90,18 +90,13 @@ internal fun BrowserActivity.attachGitHub(card: LinearLayout, repo: String) {
             val state = run.optString("conclusion").takeUnless { it == "null" || it.isEmpty() } ?: run.optString("status")
             val before = previous.put(id, state)
             if (before != null && before != state && state in finished) toast("$repo · ${run.optString("name")} · $state")
-            val (symbol, tint, words) = when (state) {
-                "success" -> Triple(R.drawable.ic_check, palette.ink, "correcta")
-                "failure", "timed_out" -> Triple(R.drawable.ic_x, palette.orange, "fallida")
-                "cancelled" -> Triple(R.drawable.ic_x, palette.muted, "cancelada")
-                else -> Triple(R.drawable.ic_clock, palette.muted, "en curso")
-            }
             val date = try {
                 DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault()).format(Instant.parse(run.optString("created_at")))
             } catch (_: Exception) { "" }
             val page = "https://github.com/$repo/actions/runs/$id"
             val artifacts = if (state == "success") iconButton(R.drawable.ic_download, "Ver APK y artefactos") { openInNewTab("$page#artifacts") }.apply { layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)) } else null
-            rows.addView(listRow(symbol, "${run.optString("name")} #${run.optString("run_number")}", "$words · ${run.optString("head_branch")} · $date", tint, artifacts) { openInNewTab(page) }.apply { setPadding(0, dp(6), 0, dp(6)) })
+            val name = run.optString("display_title").ifBlank { run.optString("name") }
+            rows.addView(statusRow(state, name, "#${run.optString("run_number")} · $date · ${run.optString("head_branch")}", artifacts) { openInNewTab(page) })
         }
         status.text = if (runs.length() == 0) "Sin ejecuciones" else "Actualizado " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date())
     }

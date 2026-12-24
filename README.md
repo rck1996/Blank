@@ -57,7 +57,9 @@ blank.widget({
 
 `interval` is optional and in seconds. Widgets are drawn again after every event.
 
-The runtime also exposes `blank.ui.toggle`, `blank.ui.chart`, `blank.storage.get/set` and restricted `blank.fetch`. Network access is limited to approved GitHub Actions endpoints and is only available to catalog widgets that ask for it. In Studio, storage is temporary and there is no network.
+`blank.ui.list(items)` draws compact rows of `{ title, detail, status, url }`. Statuses such as `success`, `failure` and `in_progress` become icons, and rows with an https `url` open it. Returning an array of those objects does the same.
+
+The runtime also exposes `blank.ui.toggle`, `blank.ui.chart`, `blank.ui.list`, `blank.storage.get/set` and restricted `blank.fetch`. Network access is limited to approved GitHub Actions endpoints and is only available to catalog widgets that ask for it. In Studio, storage is temporary and there is no network.
 
 ## Download
 

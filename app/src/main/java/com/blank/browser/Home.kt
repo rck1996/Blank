@@ -141,8 +141,8 @@ private fun BrowserActivity.widgetCard(id: String, entry: JSONObject, runtimes: 
         }
         val content = column()
         addView(content)
-        renderWidget(content, entry.optString("value").ifEmpty { "…" }) { _, _ -> }
-        val source = entry.optString("source")
+        renderWidget(content, entry.optString("value").ifEmpty { "…" }, ::openInNewTab) { _, _ -> }
+        val source = catalogSource(id) ?: entry.optString("source")
         if (source.isNotEmpty() && source.length <= 32000) runtimes += runWidget(content, source, SavedStorage(prefs, id), entry.optString("host") == "api.github.com", entry.optInt("interval"))
     }
 }
@@ -159,7 +159,7 @@ private fun BrowserActivity.runWidget(content: LinearLayout, source: String, sto
     }
     runtime = WidgetRuntime(this, source, storage, network, object : WidgetRuntime.Listener {
         override fun onReady(hasWidget: Boolean, name: String, interval: Int) { content.post(tick) }
-        override fun onRender(value: Any) = renderWidget(content, value) { event, data -> runtime.event(event, data) }
+        override fun onRender(value: Any) = renderWidget(content, value, ::openInNewTab) { event, data -> runtime.event(event, data) }
         override fun onError(message: String) { content.removeAllViews(); content.addView(label(message, 14f, palette.muted)) }
     })
     return runtime
@@ -189,7 +189,7 @@ internal fun BrowserActivity.widgetMenu(id: String, name: String) {
             }
         }
         if (entry.optString("host").isNotEmpty()) options += BlankActivity.Option(R.drawable.ic_globe, "Revocar red", entry.optString("host")) { change { it.remove("host") } }
-        options += BlankActivity.Option(R.drawable.ic_file_code, "Abrir copia en blank.studio") { openInStudio(name, entry.optString("source")) }
+        options += BlankActivity.Option(R.drawable.ic_file_code, "Abrir copia en blank.studio") { openInStudio(name, catalogSource(id) ?: entry.optString("source")) }
         options += BlankActivity.Option(R.drawable.ic_rotate_cw, "Borrar datos guardados") {
             confirm("¿Borrar los datos?", "Se eliminará todo lo que $name ha guardado en este dispositivo.", "Borrar") { clearWidgetData(id); refresh() }
         }

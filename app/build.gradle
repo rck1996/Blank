@@ -11,8 +11,8 @@ android {
         applicationId 'com.blank.browser'
         minSdk 29
         targetSdk 35
-        versionCode 16
-        versionName '0.16-alpha'
+        versionCode 17
+        versionName '0.16.1-alpha'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

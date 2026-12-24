@@ -160,7 +160,8 @@ internal class WidgetRuntime(context: Context, source: String, private val stora
       button:function(t,id){return {type:'button',text:String(t),id:id};},
       progress:function(t,v){return {type:'progress',text:String(t),value:v};},
       toggle:function(t,id,v){return {type:'toggle',text:String(t),id:id,value:!!v};},
-      chart:function(t,v){return {type:'chart',text:String(t),values:v};}
+      chart:function(t,v){return {type:'chart',text:String(t),values:v};},
+      list:function(items){return {type:'list',items:items};}
     },
     widget:function(w){widget=w;},
     storage:{

@@ -140,7 +140,7 @@ internal fun BrowserActivity.library(showHistory: Boolean = prefs.getBoolean("li
             else -> "Guarda una página con la estrella del menú."
         }, 15f, palette.muted).apply { setPadding(0, dp(24), 0, 0) })
     }
-    setScreen(Screen.LIBRARY, sectionPage("library", "Favoritos e historial, solo en este dispositivo", ::closeSection) { page ->
+    setScreen(Screen.LIBRARY, sectionPage("Biblioteca", "Favoritos e historial, solo en este dispositivo", ::closeSection, plain = true) { page ->
         val switch = row().apply { background = shape(palette.surface, 14); setPadding(dp(4), dp(4), dp(4), dp(4)) }
         fun choice(name: String, on: Boolean, run: () -> Unit) = switch.addView(label(name, 14f, if (on) palette.ink else palette.muted, 500).apply {
             gravity = Gravity.CENTER
@@ -267,12 +267,15 @@ private val catalogItems = listOf(
     CatalogItem("clock", R.drawable.ic_clock, "Reloj digital", "La hora, con segundos", 1, "", "blank.widget({\n  name: 'Reloj digital',\n  interval: 1,\n  render: () => new Date().toLocaleTimeString()\n});"),
     CatalogItem("progress", R.drawable.ic_timer, "Progreso del día", "Cuánto queda de hoy", 60, "", "blank.widget({\n  name: 'Progreso del día',\n  interval: 60,\n  render: () => {\n    const d = new Date();\n    const p = (d.getHours() * 60 + d.getMinutes()) / 14.4;\n    return { components: [\n      blank.ui.text(p.toFixed(0) + ' %'),\n      blank.ui.progress('del día', p)\n    ] };\n  }\n});"),
     CatalogItem("counter", R.drawable.ic_plus, "Contador", "Suma, resta y recuerda", 0, "", "let n = Number(blank.storage.get('n')) || 0;\n\nblank.widget({\n  name: 'Contador',\n  render: () => ({ components: [\n    blank.ui.text(n),\n    blank.ui.button('Sumar', 'plus'),\n    blank.ui.button('Restar', 'minus')\n  ] }),\n  onEvent: (id) => {\n    n += id === 'plus' ? 1 : -1;\n    blank.storage.set('n', n);\n  }\n});"),
-    CatalogItem("github-js", R.drawable.ic_code, "GitHub Actions con JavaScript", "Ejemplo de blank.fetch", 60, "api.github.com", "blank.widget({\n  name: 'GitHub Actions',\n  interval: 60,\n  render: async () => {\n    const d = await blank.fetch('https://api.github.com/repos/rck1996/Blank/actions/runs?per_page=5');\n    return d.workflow_runs.map(r => ({ title: r.name, status: r.conclusion || r.status }));\n  }\n});")
+    CatalogItem("github-js", R.drawable.ic_code, "GitHub Actions con JavaScript", "Ejemplo de blank.fetch", 60, "api.github.com", "blank.widget({\n  name: 'GitHub Actions',\n  interval: 60,\n  render: async () => {\n    const d = await blank.fetch('https://api.github.com/repos/rck1996/Blank/actions/runs?per_page=5');\n    const ago = (t) => {\n      const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000));\n      return m < 60 ? 'hace ' + m + ' min' : m < 1440 ? 'hace ' + Math.round(m / 60) + ' h' : 'hace ' + Math.round(m / 1440) + ' d';\n    };\n    return d.workflow_runs.map((r) => ({\n      title: r.display_title || r.name,\n      detail: '#' + r.run_number + ' · ' + ago(r.created_at) + ' · ' + r.head_branch,\n      status: r.conclusion || r.status,\n      url: r.html_url\n    }));\n  }\n});")
 )
+
+/** Installed catalog items always run the current version of their script. Studio files end in .js, so ids never clash. */
+internal fun catalogSource(id: String): String? = catalogItems.firstOrNull { it.id == id }?.source
 
 internal fun BrowserActivity.catalog() {
     val installed = widgetLibrary()
-    menu("Catálogo", listOf(BlankActivity.Option(R.drawable.ic_activity, "Monitor de GitHub Actions", "Estado de los builds de un repositorio") { addMonitor() }) + catalogItems.map { item ->
+    menu("Catálogo", listOf(BlankActivity.Option(R.drawable.ic_activity, "Monitor de GitHub Actions", "Estado de los builds de un repositorio") { addMonitor() }) + catalogItems.filter { it.id != "github-js" || installed.has(it.id) }.map { item ->
         BlankActivity.Option(item.icon, item.name, item.detail, selected = installed.has(item.id)) {
             confirm("¿Instalar ${item.name}?", if (item.host.isEmpty()) "Se ejecuta en este dispositivo, sin acceso a la red." else "Podrá leer ejecuciones públicas en ${item.host}. Nada más.", "Instalar") {
                 if (installWidget(item.id, JSONObject().put("name", item.name).put("source", item.source).put("interval", item.interval).put("host", item.host))) home()
@@ -292,7 +295,7 @@ private fun BrowserActivity.addMonitor() {
 // Settings
 
 internal fun BrowserActivity.settings() {
-    setScreen(Screen.SETTINGS, sectionPage("settings", "El navegador se adapta a ti", ::closeSection) { page ->
+    setScreen(Screen.SETTINGS, sectionPage("Ajustes", "El navegador se adapta a ti", ::closeSection, plain = true) { page ->
         page.section("Buscador", 24)
         SearchEngine.entries.forEach { option ->
             page.addView(listRow(null, option.label, trailing = if (option == engine) dot() else null) {

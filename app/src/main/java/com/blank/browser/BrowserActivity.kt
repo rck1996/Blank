@@ -344,7 +344,9 @@ class BrowserActivity : BlankActivity() {
         showPage()
     }
 
-    internal fun openInNewTab(url: String, background: Boolean = false) {
+    internal fun openInNewTab(url: String) = openInNewTab(url, false)
+
+    internal fun openInNewTab(url: String, background: Boolean) {
         stopTyping()
         val tab = Tab(url)
         tabs.add(tabs.indexOf(current) + 1, tab)

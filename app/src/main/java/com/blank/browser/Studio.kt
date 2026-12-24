@@ -112,7 +112,7 @@ internal fun BrowserActivity.studio() {
                 runtime?.render()
             }
             override fun onRender(value: Any) {
-                renderWidget(preview, value) { id, data -> runtime?.event(id, data) }
+                renderWidget(preview, value, ::openInNewTab) { id, data -> runtime?.event(id, data) }
                 val first = ready == null
                 ready = entry?.put("value", widgetText(value))
                 if (first) { preview.removeCallbacks(tick); preview.postDelayed(tick, maxOf(1, entry?.optInt("interval") ?: 1) * 1000L) }

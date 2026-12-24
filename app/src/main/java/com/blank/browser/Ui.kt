@@ -227,18 +227,19 @@ abstract class BlankActivity : Activity() {
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
     }
 
-    /** Scrolling page used by every section: back arrow, wordmark and content. */
-    internal fun sectionPage(suffix: String, subtitle: String, back: () -> Unit, content: (LinearLayout) -> Unit): View {
+    /** Scrolling page used by every section. Only the names in the brand ecosystem use the wordmark; others are [plain]. */
+    internal fun sectionPage(suffix: String, subtitle: String, back: () -> Unit, plain: Boolean = false, content: (LinearLayout) -> Unit): View {
         val page = column().apply { setPadding(dp(24), dp(12), dp(24), dp(32)) }
-        page.addView(sectionHeader(suffix, subtitle, back))
+        page.addView(sectionHeader(suffix, subtitle, back, plain))
         content(page)
-        return ScrollView(this).apply { isFillViewport = true; addView(page) }
+        return ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(page) }
     }
 
-    internal fun sectionHeader(suffix: String, subtitle: String, back: () -> Unit) = column().apply {
+    internal fun sectionHeader(suffix: String, subtitle: String, back: () -> Unit, plain: Boolean = false) = column().apply {
         val bar = row()
         bar.addView(iconButton(R.drawable.ic_arrow_left, "Volver", run = back), LinearLayout.LayoutParams(dp(48), dp(48)).apply { leftMargin = -dp(12) })
-        bar.addView(wordmark(suffix, 26f), LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(4) })
+        val name = if (plain) label(suffix, 26f, weight = 600).apply { letterSpacing = -0.03f; includeFontPadding = false } else wordmark(suffix, 26f)
+        bar.addView(name, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(4) })
         addView(bar)
         if (subtitle.isNotEmpty()) addView(label(subtitle, 14f, palette.muted).apply { setPadding(0, dp(4), 0, 0) })
     }

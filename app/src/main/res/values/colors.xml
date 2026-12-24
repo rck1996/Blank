@@ -1,8 +1,6 @@
 <resources>
-    <!-- Brand palette. Kotlin code reads these through Palette in Ui.kt. -->
+    <!-- For the launcher icon and the theme. The full palette is in Ui.kt. -->
     <color name="blank_cream">#F8F7F4</color>
-    <color name="blank_surface">#EEEDE8</color>
-    <color name="blank_ink">#252522</color>
     <color name="blank_orange">#E45D32</color>
     <color name="window_background">@color/blank_cream</color>
 </resources>
