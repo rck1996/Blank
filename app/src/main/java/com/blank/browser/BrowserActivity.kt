@@ -256,7 +256,7 @@ class BrowserActivity : Activity() {
   }
   tabs.add(w); web=w; refreshNav()
  }
- private fun show() { stopWidgets(); stopStudio(); overview=false; address.visibility=View.VISIBLE; showingHome=false; body.removeAllViews(); web?.let { (it.parent as? ViewGroup)?.removeView(it); body.addView(it,LinearLayout.LayoutParams(-1,-1)); syncAddress() }; refreshNav() }
+ private fun show() { stopWidgets(); stopStudio(); overview=false; navBar.visibility=View.VISIBLE; address.visibility=View.VISIBLE; showingHome=false; body.removeAllViews(); web?.let { (it.parent as? ViewGroup)?.removeView(it); body.addView(it,LinearLayout.LayoutParams(-1,-1)); syncAddress() }; refreshNav() }
  private fun choose() {
   stopWidgets(); stopStudio()
   if(!overview && !showingHome) capture(web)
@@ -313,8 +313,28 @@ class BrowserActivity : Activity() {
   sheetAction(page,if(block) "● Protección activa" else "○ Protección desactivada",block) { block=!block; prefs.edit().putBoolean("block",block).apply(); privacy() }
   sheetAction(page,"Volver") { home() }
  }
+ private var exportScript=""
+ private var importPending=false
+ override fun onActivityResult(requestCode:Int,resultCode:Int,data:android.content.Intent?) {
+  super.onActivityResult(requestCode,resultCode,data)
+  if(requestCode!=701 && requestCode!=702) return
+  val uri=data?.data
+  if(resultCode!=RESULT_OK || uri==null) { exportScript=""; importPending=false; return }
+  try {
+   if(requestCode==702) { contentResolver.openOutputStream(uri,"wt")?.use { it.write(exportScript.toByteArray(Charsets.UTF_8)) } ?: throw java.io.IOException("No se pudo abrir el archivo") }
+   else if(importPending) {
+    val bytes=contentResolver.openInputStream(uri)?.use { input -> val out=java.io.ByteArrayOutputStream(); val buf=ByteArray(4096); while(true) { val n=input.read(buf); if(n<0) break; if(out.size()+n>32000) throw java.io.IOException("Máximo 32 KB"); out.write(buf,0,n) }; out.toByteArray() } ?: throw java.io.IOException("Archivo no disponible")
+    val source=bytes.toString(Charsets.UTF_8)
+    val files=org.json.JSONObject(prefs.getString("studio_files","{}") ?: "{}")
+    var name="importado.js"; var index=2; while(files.has(name)) { name="importado-"+index+".js"; index++ }
+    files.put(name,source); prefs.edit().putString("studio_files",files.toString()).putString("studio_current",name).apply(); studio()
+   }
+   android.widget.Toast.makeText(this,if(requestCode==701) "Script importado; revisa antes de ejecutar" else "Script exportado",0).show()
+  } catch(e:Exception) { android.widget.Toast.makeText(this,e.message ?: "Error de archivo",1).show() }
+  finally { exportScript=""; importPending=false }
+ }
  private fun studio() {
-  stopWidgets(); stopStudio(); overview=false; showingHome=true; address.visibility=View.GONE; body.removeAllViews(); refreshNav()
+  stopWidgets(); stopStudio(); overview=false; navBar.visibility=View.VISIBLE; showingHome=true; address.visibility=View.GONE; body.removeAllViews(); refreshNav()
   val page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(16),dp(20),dp(12)) }
   body.addView(page,LinearLayout.LayoutParams(-1,-1))
   val heading=android.text.SpannableString("blank.studio.").apply { setSpan(android.text.style.ForegroundColorSpan(orange),12,13,0) }
@@ -336,6 +356,15 @@ class BrowserActivity : Activity() {
   val output=title("Sin ejecutar",13f,muted).apply { setPadding(dp(12),dp(12),dp(12),dp(12)); background=shape(surface); maxLines=5 }
   fun save() { files.put(current,editor.text.toString()); prefs.edit().putString("studio_files",files.toString()).putString("studio_current",current).apply() }
   fun selectFile(name:String) { save(); current=name; filename.text=name; editor.setText(files.optString(name)); save() }
+  toolbar.addView(action("⋯","Opciones de archivo") {
+   save(); options("Archivo",listOf("Importar JavaScript","Exportar JavaScript","Ejemplo: reloj dinámico","Ejemplo: progreso del día")) { choice ->
+    when(choice) {
+     0 -> { importPending=true; startActivityForResult(android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(android.content.Intent.CATEGORY_OPENABLE); type="*/*" },701) }
+     1 -> { exportScript=editor.text.toString(); startActivityForResult(android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(android.content.Intent.CATEGORY_OPENABLE); type="text/javascript"; putExtra(android.content.Intent.EXTRA_TITLE,current) },702) }
+     2,3 -> { val name=if(choice==2) "reloj.js" else "progreso.js"; if(!files.has(name)) files.put(name,if(choice==2) "blank.widget({ name: 'Reloj', interval: 5, render: () => new Date().toLocaleTimeString() });" else "blank.widget({ name: 'Progreso', interval: 60, render: () => { const d = new Date(); return ((d.getHours()*60+d.getMinutes())/1440*100).toFixed(1)+'%'; } });"); selectFile(name) }
+    }
+   }
+  },LinearLayout.LayoutParams(dp(44),dp(44)))
   filename.setOnClickListener { save(); val names=files.keys().asSequence().toList(); options("Scripts",names) { i->selectFile(names[i]) } }
   toolbar.addView(action("+","Nuevo script") {
    prompt("Nuevo script","nombre.js") { value -> val name=value.trim(); if(name.isNotEmpty() && !files.has(name)) { files.put(name,"// Nuevo script"); selectFile(name) } }
