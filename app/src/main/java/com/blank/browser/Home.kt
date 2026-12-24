@@ -1,0 +1,234 @@
+package com.blank.browser
+
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import org.json.JSONException
+import org.json.JSONObject
+
+internal const val MAX_WIDGETS = 4
+
+internal fun BlankActivity.widgetLibrary(): JSONObject = try { JSONObject(prefs.getString("widgets_v2", "{}") ?: "{}") } catch (_: JSONException) { JSONObject() }
+internal fun BlankActivity.saveWidgets(library: JSONObject) = prefs.edit().putString("widgets_v2", library.toString()).apply()
+
+/** Installs or updates a widget. Returns false when the home screen is full. */
+internal fun BlankActivity.installWidget(id: String, entry: JSONObject): Boolean {
+    val library = widgetLibrary()
+    if (library.length() >= MAX_WIDGETS && !library.has(id)) {
+        toast("Máximo de $MAX_WIDGETS widgets")
+        return false
+    }
+    saveWidgets(library.put(id, entry))
+    return true
+}
+
+/** blank.home: shortcuts, protection summary and the user's widgets. */
+internal fun BrowserActivity.home() {
+    val page = column().apply { setPadding(dp(24), dp(56), dp(24), dp(32)) }
+    page.addView(wordmark("", 56f))
+    page.addView(label("Your browser. Your rules.", 15f, palette.muted).apply { setPadding(0, dp(8), 0, 0) })
+    current?.takeIf { it.url != null }?.let { tab ->
+        page.addView(listRow(R.drawable.ic_globe, tab.name, "Seguir navegando", trailing = icon(R.drawable.ic_chevron_right, palette.muted)) { showPage() }.apply {
+            background = pressable(shape(palette.surface))
+            setPadding(dp(16), dp(8), dp(12), dp(8))
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(28) })
+    }
+    page.addView(shortcutGrid(), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(32) })
+    page.addView(row().apply {
+        background = pressable(shape(palette.surface))
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        setOnClickListener { privacy() }
+        addView(icon(if (shieldOn) R.drawable.ic_shield else R.drawable.ic_shield_off), LinearLayout.LayoutParams(dp(24), dp(24)).apply { rightMargin = dp(16) })
+        val texts = column()
+        texts.addView(label(if (shieldOn) "Protección activa" else "Protección desactivada", 15f))
+        texts.addView(label("Anuncios y rastreadores bloqueados", 12f, palette.muted))
+        addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
+        addView(label(blockedTotal.get().toString(), 24f, weight = 600))
+    }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(24) })
+
+    val header = row()
+    header.addView(label("Tus widgets", 13f, palette.muted, 500), LinearLayout.LayoutParams(0, WRAP, 1f))
+    header.addView(iconButton(R.drawable.ic_plus, "Añadir widget") { addWidget() }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = -dp(12) })
+    page.addView(header, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(20) })
+
+    val runtimes = mutableListOf<WidgetRuntime>()
+    val library = widgetLibrary()
+    val cards = mutableListOf<View>()
+    library.keys().asSequence().toList().forEach { id -> library.optJSONObject(id)?.let { cards += widgetCard(id, it, runtimes) } }
+    legacyWidget()?.let { cards += it }
+    if (prefs.getBoolean("show_note", false)) cards += noteCard()
+    if (cards.isEmpty()) cards += card {
+        addView(label("Este espacio está en blanco", 17f, weight = 600))
+        addView(label("Elige un widget del catálogo o escribe el tuyo en blank.studio.", 14f, palette.muted).apply { setPadding(0, dp(4), 0, dp(16)) })
+        addView(button("Añadir widget", true) { addWidget() })
+    }
+    cards.forEach { page.addView(it, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(12) }) }
+
+    setScreen(Screen.HOME, ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(page) })
+    leave = { runtimes.forEach { it.destroy() } }
+}
+
+private fun BrowserActivity.shortcutGrid() = column().apply {
+    val cells = shortcuts.all().map { link ->
+        shortcutCell(label(link.title.trim().take(1).uppercase().ifEmpty { "·" }, 20f, weight = 600).apply { gravity = Gravity.CENTER }, link.title) { openUrl(link.url) }
+            .apply { setOnLongClickListener { shortcutMenu(link); true } }
+    } + shortcutCell(icon(R.drawable.ic_plus, palette.muted), "Añadir") { editShortcut(null) }
+    cells.chunked(4).forEach { group ->
+        val line = LinearLayout(context)
+        group.forEach { line.addView(it, LinearLayout.LayoutParams(0, WRAP, 1f)) }
+        repeat(4 - group.size) { line.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
+        addView(line)
+    }
+}
+
+private fun BrowserActivity.shortcutCell(symbol: View, name: String, run: () -> Unit) = column().apply {
+    gravity = Gravity.CENTER_HORIZONTAL
+    background = pressable(null)
+    setPadding(0, dp(8), 0, dp(8))
+    contentDescription = name
+    isFocusable = true
+    setOnClickListener { run() }
+    addView(symbol.apply { background = shape(palette.surface) }, LinearLayout.LayoutParams(dp(56), dp(56)))
+    addView(oneLine(label(name, 12f, palette.muted)).apply { gravity = Gravity.CENTER; setPadding(dp(4), dp(8), dp(4), 0) }, LinearLayout.LayoutParams(MATCH, WRAP))
+}
+
+private fun BrowserActivity.shortcutMenu(link: Link) {
+    menu(link.title, listOf(
+        BlankActivity.Option(R.drawable.ic_plus, "Abrir en otra pestaña") { openInNewTab(link.url) },
+        BlankActivity.Option(R.drawable.ic_settings, "Editar") { editShortcut(link) },
+        BlankActivity.Option(R.drawable.ic_trash_2, "Quitar", danger = true) { shortcuts.remove(link.url); home() }
+    ))
+}
+
+private fun BrowserActivity.editShortcut(link: Link?) {
+    if (link == null && shortcuts.all().size >= 12) return toast("Máximo de 12 accesos")
+    prompt(if (link == null) "Nuevo acceso" else "Editar acceso", listOf("Nombre" to link?.title.orEmpty(), "Dirección" to link?.url.orEmpty())) { (name, address) ->
+        val url = Address.toUrl(address) ?: return@prompt "Escribe una dirección válida"
+        val item = Link(name.ifEmpty { Address.displayHost(url) }, url)
+        if (link == null) shortcuts.append(item) else shortcuts.replace(link.url, item)
+        home()
+        null
+    }
+}
+
+private fun BrowserActivity.addWidget() {
+    val note = prefs.getBoolean("show_note", false)
+    menu("Añadir widget", listOf(
+        BlankActivity.Option(R.drawable.ic_puzzle, "Explorar el catálogo", "Reloj, progreso, contador y más") { catalog() },
+        BlankActivity.Option(R.drawable.ic_code, "Crear en blank.studio", "Escribe el tuyo en JavaScript") { studio() },
+        BlankActivity.Option(R.drawable.ic_sticky_note, if (note) "Quitar notas" else "Notas rápidas", if (note) "El texto se conserva" else "Un lugar para escribir") {
+            prefs.edit().putBoolean("show_note", !note).apply()
+            home()
+        }
+    ))
+}
+
+private fun BrowserActivity.widgetCard(id: String, entry: JSONObject, runtimes: MutableList<WidgetRuntime>): View {
+    val name = entry.optString("name", id)
+    val repo = entry.optString("repo")
+    return card {
+        setPadding(dp(16), dp(8), dp(16), dp(16))
+        val header = row()
+        header.addView(oneLine(label(name, 13f, palette.muted, 500)), LinearLayout.LayoutParams(0, WRAP, 1f))
+        header.addView(iconButton(R.drawable.ic_ellipsis, "Opciones de $name", palette.muted) { widgetMenu(id, name) }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = -dp(10) })
+        addView(header)
+        if (repo.isNotEmpty()) {
+            if (entry.optBoolean("networkRevoked")) addView(label("Permiso de red revocado", 14f, palette.muted)) else attachGitHub(this, repo)
+            return@card
+        }
+        val content = column()
+        addView(content)
+        renderWidget(content, entry.optString("value").ifEmpty { "…" }) { _, _ -> }
+        val source = entry.optString("source")
+        if (source.isNotEmpty() && source.length <= 32000) runtimes += runWidget(content, source, SavedStorage(prefs, id), entry.optString("host") == "api.github.com", entry.optInt("interval"))
+    }
+}
+
+/** Runs [source] and keeps [content] up to date every [interval] seconds, or only on events when it is 0. */
+private fun BrowserActivity.runWidget(content: LinearLayout, source: String, storage: WidgetStorage, network: Boolean, interval: Int): WidgetRuntime {
+    lateinit var runtime: WidgetRuntime
+    val tick = object : Runnable {
+        override fun run() {
+            if (!content.isAttachedToWindow) return
+            if (content.windowVisibility == View.VISIBLE) runtime.render()
+            if (interval > 0) content.postDelayed(this, interval.coerceIn(1, 3600) * 1000L)
+        }
+    }
+    runtime = WidgetRuntime(this, source, storage, network, object : WidgetRuntime.Listener {
+        override fun onReady(hasWidget: Boolean, name: String, interval: Int) { content.post(tick) }
+        override fun onRender(value: Any) = renderWidget(content, value) { event, data -> runtime.event(event, data) }
+        override fun onError(message: String) { content.removeAllViews(); content.addView(label(message, 14f, palette.muted)) }
+    })
+    return runtime
+}
+
+internal fun BrowserActivity.widgetMenu(id: String, name: String) {
+    val entry = widgetLibrary().optJSONObject(id) ?: return
+    fun refresh() { if (screen == Screen.EXTENSIONS) extensions() else home() }
+    fun change(edit: (JSONObject) -> Unit) {
+        val library = widgetLibrary()
+        library.optJSONObject(id)?.let(edit)
+        saveWidgets(library)
+        refresh()
+    }
+    val options = mutableListOf<BlankActivity.Option>()
+    val repo = entry.optString("repo")
+    if (repo.isNotEmpty()) {
+        options += githubOptions(repo)
+        val revoked = entry.optBoolean("networkRevoked")
+        options += BlankActivity.Option(R.drawable.ic_globe, if (revoked) "Permitir red" else "Revocar red", "api.github.com") { change { it.put("networkRevoked", !revoked) } }
+    } else {
+        options += BlankActivity.Option(R.drawable.ic_timer, "Cambiar intervalo", if (entry.optInt("interval") > 0) "Cada ${entry.optInt("interval")} s" else "Solo al interactuar") {
+            prompt("Intervalo de actualización", listOf("Segundos" to entry.optInt("interval").toString()), message = "Con 0 solo se actualiza cuando lo tocas.") { (raw) ->
+                val seconds = raw.toIntOrNull()?.takeIf { it in 0..3600 } ?: return@prompt "Escribe un número entre 0 y 3600"
+                change { it.put("interval", seconds) }
+                null
+            }
+        }
+        if (entry.optString("host").isNotEmpty()) options += BlankActivity.Option(R.drawable.ic_globe, "Revocar red", entry.optString("host")) { change { it.remove("host") } }
+        options += BlankActivity.Option(R.drawable.ic_file_code, "Abrir copia en blank.studio") { openInStudio(name, entry.optString("source")) }
+        options += BlankActivity.Option(R.drawable.ic_rotate_cw, "Borrar datos guardados") {
+            confirm("¿Borrar los datos?", "Se eliminará todo lo que $name ha guardado en este dispositivo.", "Borrar") { clearWidgetData(id); refresh() }
+        }
+    }
+    options += BlankActivity.Option(R.drawable.ic_trash_2, "Quitar", danger = true) {
+        confirm("¿Quitar $name?", "También se borrarán sus datos y credenciales.", "Quitar") {
+            val library = widgetLibrary()
+            library.remove(id)
+            saveWidgets(library)
+            clearWidgetData(id)
+            if (repo.isNotEmpty()) prefs.edit().remove("github_secret:$repo").apply()
+            refresh()
+        }
+    }
+    menu(name, options)
+}
+
+private fun BrowserActivity.clearWidgetData(id: String) {
+    val edit = prefs.edit()
+    prefs.all.keys.filter { it.startsWith("ext:$id:") }.forEach { edit.remove(it) }
+    edit.apply()
+}
+
+/** A single static value saved by the first Studio versions. */
+private fun BrowserActivity.legacyWidget(): View? {
+    val value = prefs.getString("studio_widget", null)?.takeIf { widgetLibrary().length() == 0 } ?: return null
+    return card {
+        addView(label(value, 20f, weight = 600))
+        setOnLongClickListener { prefs.edit().remove("studio_widget").remove("studio_clock").apply(); home(); true }
+    }
+}
+
+private fun BrowserActivity.noteCard() = field("Notas rápidas", prefs.getString("note", "") ?: "").apply {
+    minLines = 3
+    gravity = Gravity.TOP
+    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    addTextChangedListener(object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        override fun afterTextChanged(s: Editable) { prefs.edit().putString("note", s.toString()).apply() }
+    })
+}

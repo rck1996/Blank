@@ -1,0 +1,12 @@
+<resources>
+    <style name="Blank.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:colorAccent">@color/blank_orange</item>
+        <item name="android:fontFamily">@font/figtree_regular</item>
+    </style>
+    <style name="Blank.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:colorAccent">@color/blank_orange</item>
+        <item name="android:fontFamily">@font/figtree_regular</item>
+    </style>
+</resources>

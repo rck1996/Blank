@@ -1,4 +1,4 @@
-<p align="center"><img src="branding/blank.svg" alt="blank." width="220"></p>
+<p align="center"><img src="branding/wordmark.svg" alt="blank." width="280"></p>
 
 # blank.
 
@@ -8,36 +8,40 @@ A lightweight, minimal, programmable browser for Android, with Windows planned. 
 
 ## Design
 
-Functional minimalism, lowercase typography, neutral surfaces and a single orange accent.
+Functional minimalism, lowercase typography, generous space, neutral surfaces and a single orange accent.
 
-| Color | Hex |
+| Color | Hex | Use |
+| --- | --- | --- |
+| Cream | `#F8F7F4` | Background |
+| Surface | `#EEEDE8` | Cards and fields |
+| Ink | `#252522` | Text, icons and main buttons |
+| Orange | `#E45D32` | The dot, progress and whatever is selected |
+
+- Type: [Figtree](https://github.com/erikdkennedy/figtree). Icons: [Lucide](https://lucide.dev), 1.75 stroke. Licenses are in `licenses/`.
+- The dark theme uses the same neutrals inverted. Orange never changes.
+- `Ui.kt` holds the palette, type and shared components. Screens should not define their own colors.
+
+## Alpha 0.16
+
+| Section | What it does |
 | --- | --- |
-| Cream | `#F8F7F4` |
-| Surface | `#EEEDE8` |
-| Ink | `#252522` |
-| Orange | `#E45D32` |
+| **blank.** | Tabs with previews, address suggestions, find in page, desktop mode, downloads, uploads, fullscreen video, link menus |
+| **blank.home** | Editable shortcuts, widgets and notes |
+| **blank.studio** | JavaScript editor with the same runtime as installed widgets, console and live preview |
+| **blank.extensions** | Local catalog, permissions and per-site scripts |
+| **blank.privacy** | Ad and tracker blocking by domain, per-site exceptions, https only, data clearing |
 
-## Alpha 0.15
-
-- Native Kotlin browser powered by Android WebView.
-- Tab management, bookmarks, history, session restoration and configurable search.
-- Basic domain-based ad blocking and light/dark themes.
-- Custom home widgets and a local extension catalog.
-- **blank.studio:** JavaScript editor, console, script import/export and widget installation.
-- Native widget text, buttons, checkboxes, progress bars and bar charts.
-- Per-extension storage, opt-in site scripts and restricted network access.
-- GitHub Actions monitor with encrypted repository credentials and artifact links.
+Bookmarks and history stay on the device. The search engine and theme can be changed in settings.
 
 ## Extensions
 
-Example interactive widget for the installed widget runtime:
+Example interactive widget:
 
 ```javascript
 let count = 0;
 
 blank.widget({
   name: "Counter",
-  interval: 5,
   render: () => ({
     components: [
       blank.ui.text(String(count)),
@@ -51,7 +55,9 @@ blank.widget({
 });
 ```
 
-The runtime also exposes `blank.storage.get/set` and restricted `blank.fetch`. Network access is currently limited to approved GitHub Actions endpoints. Studio preview does not yet support the entire installed-widget API.
+`interval` is optional and in seconds. Widgets are drawn again after every event.
+
+The runtime also exposes `blank.ui.toggle`, `blank.ui.chart`, `blank.storage.get/set` and restricted `blank.fetch`. Network access is limited to approved GitHub Actions endpoints and is only available to catalog widgets that ask for it. In Studio, storage is temporary and there is no network.
 
 ## Download
 
@@ -65,11 +71,11 @@ Select a successful Android APK workflow and download the `blank-android-alpha` 
 - Android SDK 35; minimum SDK 29.
 - Main development branch: `main`.
 
-Build with Android Studio or run `gradle :app:assembleDebug` using a compatible Gradle installation.
+Build with Android Studio or run `gradle testDebugUnitTest assembleDebug` using a compatible Gradle installation.
 
 ## Roadmap
 
-- Complete extension permissions, async Studio preview and catalog management.
+- Let users grant extensions access to other hosts.
 - Expand graphical components and widget layouts.
 - Add background notifications and native artifact downloads.
 - Validate security, performance and Android functionality.
