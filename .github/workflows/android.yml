@@ -24,9 +24,9 @@ jobs:
             echo "::warning::BLANK_KEYSTORE is not set. This APK gets a temporary signature and will not install over earlier ones."
             exit 0
           fi
-          mkdir -p ~/.android
-          printf '%s' "$BLANK_KEYSTORE" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
-          chmod 600 ~/.android/debug.keystore
+          printf '%s' "$BLANK_KEYSTORE" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/blank.keystore"
+          chmod 600 "$RUNNER_TEMP/blank.keystore"
+          echo "BLANK_KEYSTORE_FILE=$RUNNER_TEMP/blank.keystore" >> "$GITHUB_ENV"
           echo "SIGNED=true" >> "$GITHUB_ENV"
       - run: gradle testDebugUnitTest assembleDebug
       - name: Check signature
