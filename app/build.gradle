@@ -14,6 +14,13 @@ android {
         versionCode 17
         versionName '0.16.1-alpha'
     }
+    signingConfigs {
+        debug {
+            // CI provides the fixed key here. Android's default location varies between machines.
+            def keystore = System.getenv('BLANK_KEYSTORE_FILE')
+            if (keystore) storeFile file(keystore)
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
