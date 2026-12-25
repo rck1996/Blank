@@ -15,7 +15,25 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      # Sign every build with the same key, so new APKs install over the previous one.
+      - name: Load signing key
+        env:
+          BLANK_KEYSTORE: ${{ secrets.BLANK_KEYSTORE }}
+        run: |
+          if [ -z "$BLANK_KEYSTORE" ]; then
+            echo "::warning::BLANK_KEYSTORE is not set. This APK gets a temporary signature and will not install over earlier ones."
+            exit 0
+          fi
+          mkdir -p ~/.android
+          printf '%s' "$BLANK_KEYSTORE" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
+          chmod 600 ~/.android/debug.keystore
+          echo "SIGNED=true" >> "$GITHUB_ENV"
       - run: gradle testDebugUnitTest assembleDebug
+      - name: Check signature
+        if: env.SIGNED == 'true'
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee certs.txt
+          grep -qi abe845f3e91a10338dcb98922657b256755ed0e2ab9d92927569b6c07c8f5ed6 certs.txt
       - uses: actions/upload-artifact@v4
         with:
           name: blank-android-alpha
