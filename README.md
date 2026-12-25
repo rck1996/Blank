@@ -75,6 +75,8 @@ Select a successful Android APK workflow and download the `blank-android-alpha` 
 
 Build with Android Studio or run `gradle testDebugUnitTest assembleDebug` using a compatible Gradle installation.
 
+GitHub Actions signs APKs with the key in the `BLANK_KEYSTORE` repository secret (a base64 keystore). Without it, builds still work but cannot be installed over a previous version.
+
 ## Roadmap
 
 - Let users grant extensions access to other hosts.
