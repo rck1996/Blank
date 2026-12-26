@@ -36,4 +36,19 @@ class AddressTest {
     }
 
     @Test fun unknownEngineFallsBackToDefault() = assertEquals(SearchEngine.DUCKDUCKGO, SearchEngine.of("nope"))
+
+    @Test fun blankSearchUsesTheConfiguredEndpoint() {
+        val endpoint = "https://search.example.org/tools/?category=local"
+        assertEquals("$endpoint&q=canci%C3%B3n+%26+letra", Address.resolve("canción & letra", engine, endpoint))
+        assertEquals("https://example.org", Address.resolve("example.org", engine, endpoint))
+        assertEquals("https://search.example.org?q=hello", Address.resolve("hello", engine, "https://search.example.org"))
+    }
+
+    @Test fun invalidBlankSearchEndpointsFallBackToTheSelectedEngine() {
+        for (endpoint in listOf("http://localhost:8000", "/search", "https://user@example.org/",
+                "https://example.org/#fragment", "https://example.org/?q=old", "https://example.org:99999/")) {
+            assertNull(Address.blankSearchEndpoint(endpoint))
+            assertEquals(engine.search("hello"), Address.resolve("hello", engine, endpoint))
+        }
+    }
 }

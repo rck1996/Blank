@@ -23,7 +23,7 @@ import org.json.JSONObject
 internal fun BrowserActivity.showTabs() {
     val page = column().apply { setPadding(dp(16), dp(16), dp(16), dp(8)) }
     val header = row().apply { setPadding(dp(8), 0, dp(8), dp(16)) }
-    header.addView(label("Pestañas", 28f, weight = 600), LinearLayout.LayoutParams(0, WRAP, 1f))
+    header.addView(label("Pestañas", 28f, weight = 600).apply { isAccessibilityHeading = true }, LinearLayout.LayoutParams(0, WRAP, 1f))
     header.addView(label(if (tabs.size == 1) "1 abierta" else "${tabs.size} abiertas", 13f, palette.muted))
     page.addView(header)
     val grid = column()
@@ -39,10 +39,21 @@ internal fun BrowserActivity.showTabs() {
     if (tabs.isEmpty()) grid.addView(label("No hay pestañas abiertas.", 15f, palette.muted).apply { setPadding(dp(8), dp(8), dp(8), 0) })
     page.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(grid) }, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
+    if (canReopenTab) {
+        page.addView(button("Reabrir última pestaña") { reopenTab() },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(dp(4), dp(8), dp(4), 0) })
+    }
+
     val controls = FrameLayout(this)
-    controls.addView(iconButton(R.drawable.ic_trash_2, "Cerrar todas") {
-        if (tabs.isNotEmpty()) confirm("¿Cerrar todas las pestañas?", "Se cerrarán ${tabs.size}. Seguirán en tu historial.", "Cerrar") { tabs.toList().forEach { closeTab(it) }; home() }
-    }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.START))
+    if (tabs.isNotEmpty()) {
+        controls.addView(iconButton(R.drawable.ic_trash_2, "Cerrar todas") {
+            confirm("¿Cerrar todas las pestañas?", "Se cerrarán ${tabs.size}. Seguirán en tu historial.", "Cerrar") {
+                forgetClosedTab()
+                tabs.toList().forEach { closeTab(it) }
+                home()
+            }
+        }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.START))
+    }
     controls.addView(iconButton(R.drawable.ic_plus, "Nueva pestaña", palette.background) { newTab() }.apply { background = pressable(shape(palette.ink, 28), 28) }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
     controls.addView(iconButton(R.drawable.ic_check, "Listo") { closeSection() }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.END))
     page.addView(controls, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
@@ -57,7 +68,10 @@ private fun BrowserActivity.tabTile(tab: Tab): View = column().apply {
     val top = row().apply { setPadding(dp(8), 0, 0, 0) }
     tab.view?.favicon?.let { top.addView(ImageView(context).apply { setImageBitmap(it) }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(8) }) }
     top.addView(oneLine(label(tab.name, 13f, weight = 500)), LinearLayout.LayoutParams(0, WRAP, 1f))
-    top.addView(iconButton(R.drawable.ic_x, "Cerrar ${tab.name}", palette.muted) { closeTab(tab); showTabs() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+    top.addView(iconButton(R.drawable.ic_x, "Cerrar ${tab.name}", palette.muted) {
+        closeTab(tab, canReopen = true)
+        showTabs()
+    }, LinearLayout.LayoutParams(dp(44), dp(44)))
     addView(top)
     val preview = FrameLayout(context).apply {
         background = shape(palette.background, 12)
@@ -75,7 +89,7 @@ private fun BrowserActivity.tabTile(tab: Tab): View = column().apply {
             }
         }, FrameLayout.LayoutParams(MATCH, MATCH))
         else addView(label(Address.displayHost(tab.url).ifEmpty { "blank." }, 13f, palette.muted).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, FrameLayout.LayoutParams(MATCH, MATCH))
-        closeOnSwipe(this, tile) { closeTab(tab); showTabs() }
+        closeOnSwipe(this, tile) { closeTab(tab, canReopen = true); showTabs() }
     }
     addView(preview, LinearLayout.LayoutParams(MATCH, dp(184)))
 }
@@ -83,14 +97,25 @@ private fun BrowserActivity.tabTile(tab: Tab): View = column().apply {
 /** Lets [tile] follow a sideways drag on [handle] and closes it past a third of its width. */
 private fun BrowserActivity.closeOnSwipe(handle: View, tile: View, close: () -> Unit) {
     var startX = 0f
+    var startY = 0f
     var dragging = false
     @Suppress("ClickableViewAccessibility")
     handle.setOnTouchListener { view, event ->
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { startX = event.rawX; dragging = false }
+            MotionEvent.ACTION_DOWN -> {
+                tile.animate().cancel()
+                tile.translationX = 0f
+                tile.alpha = 1f
+                startX = event.rawX
+                startY = event.rawY
+                dragging = false
+            }
             MotionEvent.ACTION_MOVE -> {
                 val distance = event.rawX - startX
-                if (!dragging && abs(distance) > dp(16)) { dragging = true; view.parent.requestDisallowInterceptTouchEvent(true) }
+                if (!dragging && abs(distance) > dp(16) && abs(distance) > abs(event.rawY - startY)) {
+                    dragging = true
+                    view.parent.requestDisallowInterceptTouchEvent(true)
+                }
                 if (dragging) { tile.translationX = distance; tile.alpha = 1f - (abs(distance) / tile.width).coerceIn(0f, .8f) }
             }
             MotionEvent.ACTION_UP -> when {
@@ -172,7 +197,7 @@ internal fun BrowserActivity.privacy() {
             addView(label(blockedTotal.get().toString(), 48f, weight = 600).apply { includeFontPadding = false })
             addView(label("anuncios y rastreadores bloqueados", 14f, palette.muted).apply { setPadding(0, dp(4), 0, 0) })
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(24); bottomMargin = dp(12) })
-        page.addView(switchRow("Protección", "Bloquea dominios conocidos de anuncios y rastreo", shieldOn) { on ->
+        page.addView(switchRow("Protección", "Bloquea dominios y rutas conocidas de anuncios y rastreo", shieldOn) { on ->
             shieldOn = on
             prefs.edit().putBoolean("block", on).apply()
         })
@@ -197,7 +222,11 @@ internal fun BrowserActivity.privacy() {
         ).forEach { (name, detail) -> page.addView(listRow(R.drawable.ic_check, name, detail, run = null).apply { setPadding(0, dp(6), 0, dp(6)) }) }
         page.section("Tus datos")
         page.addView(button("Borrar historial") {
-            confirm("¿Borrar el historial?", "Tus favoritos y pestañas se conservan.", "Borrar") { history.clear(); toast("Historial borrado") }
+            confirm("¿Borrar el historial?", "Tus favoritos y pestañas se conservan.", "Borrar") {
+                history.clear()
+                forgetClosedTab()
+                toast("Historial borrado")
+            }
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
         page.addView(button("Borrar cookies, caché y datos de sitios") {
             confirm("¿Borrar los datos de los sitios?", "Se cerrará tu sesión en todas las páginas.", "Borrar") {
@@ -297,12 +326,24 @@ private fun BrowserActivity.addMonitor() {
 internal fun BrowserActivity.settings() {
     setScreen(Screen.SETTINGS, sectionPage("Ajustes", "El navegador se adapta a ti", ::closeSection, plain = true) { page ->
         page.section("Buscador", 24)
+        val endpoint = blankSearchEndpoint
+        val blankSelected = selectedEngineId == Address.BLANK_SEARCH_ID && endpoint != null
         SearchEngine.entries.forEach { option ->
-            page.addView(listRow(null, option.label, trailing = if (option == engine) dot() else null) {
+            val selected = !blankSelected && option == engine
+            page.addView(listRow(null, option.label, trailing = if (selected) dot() else null) {
                 prefs.edit().putString("engine", option.id).apply()
                 settings()
-            }.apply { setPadding(0, 0, 0, 0); isSelected = option == engine })
+            }.apply { setPadding(0, 0, 0, 0); isSelected = selected })
         }
+        page.addView(listRow(null, Address.BLANK_SEARCH_ID, endpoint ?: "Configurar servidor HTTPS", trailing = if (blankSelected) dot() else null) {
+            prompt(Address.BLANK_SEARCH_ID, listOf("Dirección HTTPS" to endpoint.orEmpty()), "Guardar y usar",
+                "Usa la dirección de la página de inicio de tu instancia, accesible desde Android.") { (input) ->
+                val url = Address.blankSearchEndpoint(input) ?: return@prompt "Escribe una dirección HTTPS válida sin el parámetro q"
+                prefs.edit().putString("blank_search_endpoint", url).putString("engine", Address.BLANK_SEARCH_ID).apply()
+                settings()
+                null
+            }
+        }.apply { setPadding(0, 0, 0, 0); isSelected = blankSelected })
         page.section("Apariencia")
         listOf("system" to "Como el sistema", "light" to "Claro", "dark" to "Oscuro").forEach { (id, name) ->
             page.addView(listRow(null, name, trailing = if (id == themeMode) dot() else null) {

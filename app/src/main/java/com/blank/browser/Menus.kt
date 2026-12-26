@@ -36,11 +36,14 @@ internal fun BrowserActivity.mainMenu() {
             }
             panel.addView(quick)
             item(R.drawable.ic_house, "Añadir a blank.home") {
+                if (shortcuts.contains(url)) return@item toast("Ya está en tus accesos")
+                if (shortcuts.all().size >= MAX_SHORTCUTS) return@item toast("Máximo de $MAX_SHORTCUTS accesos")
                 shortcuts.append(Link(tab.name, url))
                 toast("Añadida a tus accesos")
             }
         }
         item(R.drawable.ic_plus, "Nueva pestaña") { newTab() }
+        if (screen == Screen.HOME) item(R.drawable.ic_house, "Gestionar accesos") { manageShortcuts() }
         item(R.drawable.ic_bookmark, "Favoritos e historial") { library() }
         item(R.drawable.ic_code, "blank.studio") { studio() }
         item(R.drawable.ic_puzzle, "blank.extensions") { extensions() }
@@ -52,7 +55,7 @@ internal fun BrowserActivity.mainMenu() {
 /** What the shield is doing on the current page. */
 internal fun BrowserActivity.siteSheet() {
     val tab = current ?: return
-    val host = Address.host(tab.url)
+    val host = Shield.normalizeHost(Address.host(tab.url))
     sheet(Address.displayHost(tab.url)) { panel, dialog ->
         val count = tab.blocked.get()
         panel.addView(label(if (count == 1) "1 petición de anuncios o rastreo bloqueada" else "$count peticiones de anuncios o rastreo bloqueadas", 14f, palette.muted).apply { setPadding(dp(8), 0, dp(8), dp(12)) })

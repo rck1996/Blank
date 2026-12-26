@@ -23,6 +23,15 @@ class ShieldTest {
     @Test fun sitesCanLoadThemselves() {
         assertFalse(shield.blocks("cdn.ads.com", "www.ads.com"))
         assertFalse(shield.blocks("ads.com", "ads.com"))
+        assertFalse(shield.blocks("cdn.ads.com", "WWW.ADS.COM."))
+    }
+
+    @Test fun endpointRulesBlockEmbeddedAdsWithoutBlockingOtherSiteContent() {
+        val shield = Shield(sequenceOf("publisher.example/ad/serve"))
+        assertTrue(shield.blocks("www.publisher.example", "publisher.example", "/ad/serve"))
+        assertTrue(shield.blocks("publisher.example", "publisher.example", "/ad/serve/frame"))
+        assertFalse(shield.blocks("publisher.example", "elsewhere.example", "/ad/served"))
+        assertFalse(shield.blocks("publisher.example", "elsewhere.example", "/articles/ads"))
     }
 
     @Test fun bundledListKeepsPreviouslyBlockedHosts() {

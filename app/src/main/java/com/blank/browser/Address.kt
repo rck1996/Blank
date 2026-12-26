@@ -1,5 +1,6 @@
 package com.blank.browser
 
+import java.net.URI
 import java.net.URLEncoder
 
 /** Search engines offered in settings. The first one is the default. */
@@ -19,6 +20,7 @@ internal enum class SearchEngine(val id: String, val label: String, private val 
 }
 
 internal object Address {
+    const val BLANK_SEARCH_ID = "blank.search"
     private val scheme = Regex("^(https?)://(.+)$", RegexOption.IGNORE_CASE)
     private val hostLike = Regex("^([\\p{L}0-9](?:[\\p{L}0-9-]*[\\p{L}0-9])?\\.)+\\p{L}{2,}\\.?(:\\d{1,5})?([/?#].*)?$")
     private val ipLike = Regex("^(\\d{1,3}\\.){3}\\d{1,3}(:\\d{1,5})?([/?#].*)?$")
@@ -31,8 +33,24 @@ internal object Address {
         return if (hostLike.matches(text) || ipLike.matches(text)) "https://$text" else null
     }
 
-    fun resolve(input: String, engine: SearchEngine): String? =
-        if (input.isBlank()) null else toUrl(input) ?: engine.search(input.trim())
+    fun resolve(input: String, engine: SearchEngine, blankSearchEndpoint: String? = null): String? =
+        if (input.isBlank()) null else toUrl(input) ?: search(input.trim(), engine, blankSearchEndpoint)
+
+    fun search(query: String, engine: SearchEngine, blankSearchEndpoint: String?): String {
+        val endpoint = blankSearchEndpoint(blankSearchEndpoint) ?: return engine.search(query)
+        val separator = if (URI(endpoint).rawQuery == null) "?" else "&"
+        return endpoint + separator + "q=" + URLEncoder.encode(query, "UTF-8")
+    }
+
+    fun blankSearchEndpoint(input: String?): String? {
+        val url = input?.trim().orEmpty()
+        val uri = try { URI(url) } catch (_: java.net.URISyntaxException) { return null }
+        return url.takeIf {
+            uri.scheme.equals("https", ignoreCase = true) && uri.host != null &&
+                uri.port in -1..65535 && uri.port != 0 && uri.rawUserInfo == null &&
+                uri.rawFragment == null && uri.query.orEmpty().split('&').none { it.substringBefore('=') == "q" }
+        }
+    }
 
     /** blank. only loads encrypted pages, so plain http links are upgraded. */
     fun upgrade(url: String): String = scheme.find(url)?.let { "https://" + it.groupValues[2] } ?: url

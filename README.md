@@ -4,7 +4,7 @@
 
 **Your browser. Your rules.**
 
-A lightweight, minimal, programmable browser for Android, with Windows planned. Browse with less noise and build your own tools using JavaScript.
+A lightweight, minimal, programmable browser for Android, with an early desktop version for Windows. Browse with less noise and build your own tools using JavaScript.
 
 ## Design
 
@@ -29,9 +29,10 @@ Functional minimalism, lowercase typography, generous space, neutral surfaces an
 | **blank.home** | Editable shortcuts, widgets and notes |
 | **blank.studio** | JavaScript editor with the same runtime as installed widgets, console and live preview |
 | **blank.extensions** | Local catalog, permissions and per-site scripts |
-| **blank.privacy** | Ad and tracker blocking by domain, per-site exceptions, https only, data clearing |
+| **blank.privacy** | Ad and tracker blocking by domain and endpoint, per-site exceptions, https only, data clearing |
 
 Bookmarks and history stay on the device. The search engine and theme can be changed in settings.
+To use Blank.search on Android, select `blank.search` under **Ajustes → Buscador** and enter the HTTPS address of an instance reachable from your device.
 
 ## Extensions
 
@@ -77,14 +78,30 @@ Build with Android Studio or run `gradle testDebugUnitTest assembleDebug` using 
 
 GitHub Actions signs APKs with the key in the `BLANK_KEYSTORE` repository secret (a base64 keystore). Without it, builds still work but cannot be installed over a previous version.
 
+## Windows desktop
+
+The first Windows version uses WinForms and Microsoft Edge WebView2. Its start screen includes a search field, the active search engine and editable shortcuts. Use **Añadir** to save a site, or right-click a shortcut to edit, reorder or remove it. The navigation bar provides an address field, back and forward navigation, reload and a return to the start screen. It runs in a single window with one page at a time and stores its browser profile in `%LOCALAPPDATA%\Blank\WebView2`.
+
+Open **Biblioteca** to filter, open or remove pages in **Favoritos** and **Historial**. Save a loaded page with the star in the address bar. Blank stores favorites and up to 250 distinct recent pages in the local Windows profile.
+
+Android and Windows use the same bundled ad and tracker rules and hide selected ad slots. On Windows, **Protección** shows the current page's blocked request count and lets you change protection for that site or the browser. Android offers per-site controls in the shield menu and a global switch in **blank.privacy**.
+
+With the .NET 10 SDK and the Microsoft Edge WebView2 Runtime installed, run from the repository root:
+
+```powershell
+dotnet run --project desktop
+```
+
+Open **Buscador** and enter `http://127.0.0.1:8000` to use a locally running Blank.search instance. HTTPS endpoints are also supported. An empty setting selects DuckDuckGo. Use **Ctrl+L** to focus the address bar and **F5** to reload.
+
 ## Roadmap
 
 - Let users grant extensions access to other hosts.
 - Expand graphical components and widget layouts.
 - Add background notifications and native artifact downloads.
 - Validate security, performance and Android functionality.
-- Develop the Windows version with a compatible extension API.
+- Add tabs and a compatible extension API to the Windows version.
 
 ## Status
 
-Experimental alpha. Features may be incomplete or change without notice. Ad blocking is basic, not a guarantee of ad-free browsing. Compilation does not establish functional or security validation.
+Experimental alpha. Features may be incomplete or change without notice. Ad blocking covers entries in the bundled rules and selected page elements.

@@ -27,18 +27,28 @@ import org.json.JSONArray
 
 internal enum class Screen { HOME, PAGE, TABS, LIBRARY, PRIVACY, EXTENSIONS, STUDIO, SETTINGS }
 
+private data class ClosedTab(val url: String, val title: String, val desktop: Boolean, val index: Int)
+
 /** The browser window: address bar, navigation and tabs. Each section lives in its own file. */
 class BrowserActivity : BlankActivity() {
     internal val bookmarks by lazy { LinkList(prefs, "bookmarks", 1000) }
     internal val history by lazy { LinkList(getSharedPreferences("blank_history", MODE_PRIVATE), "history", 500) }
-    internal val shortcuts by lazy { LinkList(prefs, "shortcuts", 12) }
+    internal val shortcuts by lazy { LinkList(prefs, "shortcuts", MAX_SHORTCUTS) }
     internal val shield by lazy { Shield(assets.open("blocklist.txt").bufferedReader().use { it.readLines() }.asSequence()) }
+    internal val adSlotsScript by lazy { assets.open("ad-slots.js").bufferedReader().use { it.readText() } }
     @Volatile internal var shieldOn = true
     @Volatile internal var shieldExceptions: Set<String> = emptySet()
     internal val blockedTotal = AtomicLong()
-    internal val engine get() = SearchEngine.of(prefs.getString("engine", null))
+    internal fun protects(host: String): Boolean = shieldOn && Shield.normalizeHost(host) !in shieldExceptions
+    internal val selectedEngineId get() = prefs.getString("engine", null)
+    internal val engine get() = SearchEngine.of(selectedEngineId)
+    internal val blankSearchEndpoint
+        get() = Address.blankSearchEndpoint(prefs.getString("blank_search_endpoint", null))
+    private val activeBlankSearch get() = blankSearchEndpoint.takeIf { selectedEngineId == Address.BLANK_SEARCH_ID }
 
     internal val tabs = mutableListOf<Tab>()
+    private var closedTab: ClosedTab? = null
+    internal val canReopenTab get() = closedTab != null
     internal var current: Tab? = null
     internal var screen = Screen.HOME
     private var returnToPage = false
@@ -72,7 +82,7 @@ class BrowserActivity : BlankActivity() {
         loadPalette()
         super.onCreate(savedInstanceState)
         shieldOn = prefs.getBoolean("block", true)
-        shieldExceptions = prefs.getStringSet("shield_off", emptySet())!!.toSet()
+        shieldExceptions = prefs.getStringSet("shield_off", emptySet()).orEmpty().map(Shield::normalizeHost).toSet()
         blockedTotal.set(prefs.getLong("blocked_total", 0))
         seedShortcuts()
         restoreTabs()
@@ -90,7 +100,9 @@ class BrowserActivity : BlankActivity() {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         when (intent.action) {
             Intent.ACTION_VIEW -> intent.dataString?.let { link -> Address.upgrade(link).takeIf { it.startsWith("https://") }?.let { openInNewTab(it) } }
-            Intent.ACTION_WEB_SEARCH -> intent.getStringExtra(SearchManager.QUERY)?.let { query -> Address.resolve(query, engine)?.let { openInNewTab(it) } }
+            Intent.ACTION_WEB_SEARCH -> intent.getStringExtra(SearchManager.QUERY)?.let { query ->
+                Address.resolve(query, engine, activeBlankSearch)?.let { openInNewTab(it) }
+            }
         }
     }
 
@@ -277,7 +289,7 @@ class BrowserActivity : BlankActivity() {
         addressRow.visibility = if ((page || screen == Screen.HOME) && !finding && !typingInPage) View.VISIBLE else View.GONE
         navigation.visibility = if (screen == Screen.TABS || keyboard) View.GONE else View.VISIBLE
         if (!typing) setAddress(if (page) Address.displayHost(tab?.url) else "")
-        val protected = shieldOn && Address.host(tab?.url) !in shieldExceptions
+        val protected = protects(Address.host(tab?.url))
         siteButton.setImageResource(if (typing || !page) R.drawable.ic_search else if (protected) R.drawable.ic_shield else R.drawable.ic_shield_off)
         siteButton.contentDescription = if (page) "Protección de este sitio" else "Buscar"
         val loading = page && tab != null && tab.progress < 100
@@ -305,7 +317,9 @@ class BrowserActivity : BlankActivity() {
             .distinctBy { it.first.url }.take(5).reversed()
             .forEach { (link, icon) -> list.addView(listRow(icon, link.title.ifBlank { Address.displayHost(link.url) }, Address.displayHost(link.url)) { openUrl(link.url) }) }
         if (text.isNotEmpty()) {
-            list.addView(listRow(R.drawable.ic_search, text, "Buscar en ${engine.label}") { openUrl(engine.search(text)) })
+            val endpoint = activeBlankSearch
+            val label = if (endpoint != null) Address.BLANK_SEARCH_ID else engine.label
+            list.addView(listRow(R.drawable.ic_search, text, "Buscar en $label") { openUrl(Address.search(text, engine, endpoint)) })
             Address.toUrl(text)?.let { url -> list.addView(listRow(R.drawable.ic_globe, url.removePrefix("https://"), "Ir a esta dirección") { openUrl(url) }) }
         }
         val panel = android.widget.ScrollView(this).apply {
@@ -333,7 +347,7 @@ class BrowserActivity : BlankActivity() {
 
     // Navigation
 
-    private fun go(input: String) { Address.resolve(input, engine)?.let { openUrl(it) } }
+    private fun go(input: String) { Address.resolve(input, engine, activeBlankSearch)?.let { openUrl(it) } }
 
     internal fun openUrl(url: String) {
         stopTyping()
@@ -367,14 +381,30 @@ class BrowserActivity : BlankActivity() {
         if (tab.url == null) home() else showPage()
     }
 
-    internal fun closeTab(tab: Tab) {
+    internal fun closeTab(tab: Tab, canReopen: Boolean = false) {
         val index = tabs.indexOf(tab)
         if (index < 0) return
+        if (canReopen) {
+            tab.url?.takeIf { it.startsWith("https://") }?.let { url ->
+                closedTab = ClosedTab(url, tab.title, tab.desktop, index)
+            }
+        }
         tabs.removeAt(index)
         if (current === tab) current = tabs.getOrNull(index) ?: tabs.lastOrNull()
         tab.destroy()
         refreshChrome()
     }
+
+    internal fun reopenTab() {
+        val closed = closedTab ?: return
+        closedTab = null
+        val tab = Tab(closed.url, closed.title).apply { desktop = closed.desktop }
+        tabs.add(closed.index.coerceAtMost(tabs.size), tab)
+        select(tab)
+        saveTabs()
+    }
+
+    internal fun forgetClosedTab() { closedTab = null }
 
     private fun captureCurrent() { if (screen == Screen.PAGE && suggestions == null) current?.capture() }
 

@@ -89,10 +89,11 @@ private class PageClient(private val activity: BrowserActivity, private val tab:
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         val host = request.url.host?.lowercase() ?: return null
         if (request.isForMainFrame) { tab.host = host; return null }
-        if (!activity.shieldOn || tab.host in activity.shieldExceptions || !activity.shield.blocks(host, tab.host)) return null
+        val pageHost = tab.host
+        if (!activity.protects(pageHost) || !activity.shield.blocks(host, pageHost, request.url.encodedPath.orEmpty())) return null
         tab.blocked.incrementAndGet()
         activity.blockedTotal.incrementAndGet()
-        return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+        return WebResourceResponse("text/plain", "UTF-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     }
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
@@ -116,7 +117,10 @@ private class PageClient(private val activity: BrowserActivity, private val tab:
         val script = activity.siteRules().optString(host)
         // evaluateJavascript is not subject to the page's own content policy.
         if (script.isNotEmpty()) view.evaluateJavascript("(function(){$script\n})()", null)
-        if (activity.shieldOn && Address.displayHost(url) == "duckduckgo.com") view.evaluateJavascript(CLEAN_SEARCH, null)
+        if (activity.protects(host)) {
+            view.evaluateJavascript(activity.adSlotsScript, null)
+            if (Address.displayHost(url) == "duckduckgo.com") view.evaluateJavascript(CLEAN_SEARCH, null)
+        }
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
