@@ -6,6 +6,11 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    # Once at the usual text size of Windows, and once with the larger one that accessibility settings offer.
+    strategy:
+      fail-fast: false
+      matrix:
+        text: [100, 155]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -17,17 +22,15 @@ jobs:
         run: |
           Set-DisplayResolution -Width 1600 -Height 900 -Force
           pip install --quiet pywinauto pillow
-          python desktop/tests/smoke.py blank/Blank.Desktop.exe shots/text-100
-          $normal = $LASTEXITCODE
-          reg add HKCU\Software\Microsoft\Accessibility /v TextScaleFactor /t REG_DWORD /d 155 /f
-          python desktop/tests/smoke.py blank/Blank.Desktop.exe shots/text-155 1.55
-          exit ($normal + $LASTEXITCODE)
+          reg add HKCU\Software\Microsoft\Accessibility /v TextScaleFactor /t REG_DWORD /d ${{ matrix.text }} /f
+          python desktop/tests/smoke.py blank/Blank.Desktop.exe shots (${{ matrix.text }} / 100)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: blank-windows-shots
+          name: blank-windows-shots-${{ matrix.text }}
           path: shots
       - uses: actions/upload-artifact@v4
+        if: always() && matrix.text == 100
         with:
           name: blank-windows-alpha
           path: blank

@@ -82,22 +82,24 @@ GitHub Actions signs APKs with the key in the `BLANK_KEYSTORE` repository secret
 
 The Windows app is written in C# with WPF and Microsoft Edge WebView2, and shares the look, icons and type of the Android app, with a light and a dark theme.
 
-- **Tabs.** The strip only appears with two or more. Links that ask for a new window open in a tab next to the current one, and tabs left alone for five minutes go to sleep.
+- **Tabs.** The strip only appears with two or more. Links that ask for a new window open in a tab next to the current one, and tabs left alone for five minutes go to sleep. The next start brings the tabs back, and only loads the one in front.
 - **Home.** Search field with suggestions from favorites and history, up to 12 shortcuts (right-click to edit, move or remove) and the protection summary. Going back from the first page of a tab returns here.
+- **Widgets.** YouTube channels, news, prices and pages to follow, GitHub, Chilean indicators and notes, with the design and format in [docs/widgets.md](docs/widgets.md) and the same scripts as Android. Drag a card to move it. "Añadir a blank.home" in the menu follows the open page. Scripts run apart from the pages you visit, and only reach the service or the sites that each widget was given.
+- **Descargas.** Files go to your Downloads folder, with progress in the toolbar and a list (Ctrl+J). Ajustes can ask where to save each one.
 - **Biblioteca.** Favorites, and up to 250 recent pages.
-- **blank.privacy.** Requests blocked so far, protection by site or for everything, and clearing of history, cookies and cache.
-- **Ajustes.** Theme, page size and search engine, including your own blank.search server. The toolbar and menus follow the text size of Windows.
+- **blank.privacy.** Requests blocked so far, protection by site or for everything, and clearing of history, cookies and cache. Embedded sites get no cookies, and http addresses open over https when the site offers it.
+- **Ajustes.** Theme, page size and search engine, including your own blank.search server. The toolbar and menus follow the text size of Windows. "Navegador predeterminado" adds blank. to the list in Windows settings, where you make the choice.
 - **Ventana privada.** A separate InPrivate session that keeps nothing.
 
-Android and Windows use the same bundled ad and tracker rules and hide selected ad slots. Both refresh the [HaGeZi Multi Light domain list](https://github.com/hagezi/dns-blocklists) every three days when launched with a stale cache. An unavailable feed leaves the validated cache and bundled rules in place. The YouTube rules cover selected ad slots and endpoints; video ads that share the video stream can still appear.
+Android and Windows use the same bundled ad and tracker rules. Windows refreshes the [HaGeZi Multi Light domain list](https://github.com/hagezi/dns-blocklists) every three days and the hiding rules of [EasyList](https://easylist.to) (CC BY-SA 3.0) every four. An unavailable list leaves the cache and the bundled rules in place. On YouTube, ad breaks are removed from the description of each video before it plays; YouTube changes often, so some can still get through.
 
-Camera, microphone and location requests are asked per HTTPS site, for one request. Downloads ask where to save the file. The profile stays in `%LOCALAPPDATA%\Blank`; set `BLANK_PROFILE` to another folder to try the app without touching it.
+Camera, microphone and location requests are asked per HTTPS site, for one request. Opening a link from another program uses the window that is already there. The profile stays in `%LOCALAPPDATA%\Blank`; set `BLANK_PROFILE` to another folder to try the app without touching it.
 
 | Keys | Action |
 | --- | --- |
 | Ctrl+T, Ctrl+W, Ctrl+Shift+T | New tab, close it, reopen it |
 | Ctrl+Tab, Ctrl+1 to 9 | Change tab |
-| Ctrl+L, Ctrl+D, Ctrl+H | Address, favorite, history |
+| Ctrl+L, Ctrl+D, Ctrl+H, Ctrl+J | Address, favorite, history, downloads |
 | Alt+Left, Alt+Right, Alt+Home | Back, forward, home |
 | Ctrl+Shift+N, F11 | Private window, full screen |
 

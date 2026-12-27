@@ -22,6 +22,7 @@ internal sealed class WidgetPanel : Panel
     /// <summary>The card that follows the pointer. The panel leaves its place free and does not move it.</summary>
     internal UIElement? Held;
     internal int MaxColumns { get; init; } = 4;
+    internal double WidestColumn { get; init; } = 304;
 
     private (int Count, double Width) Columns(double width)
     {
@@ -34,9 +35,8 @@ internal sealed class WidgetPanel : Panel
     /// <summary>More columns than cards would leave them to one side, so a few cards stay in the middle.</summary>
     private double Used(double width)
     {
-        const double widestColumn = 304;
         var (count, column) = Columns(width);
-        return Math.Min(width, count * Math.Min(column, widestColumn) + Gap * (count - 1));
+        return Math.Min(width, count * Math.Min(column, WidestColumn) + Gap * (count - 1));
     }
 
     private double Place(double width, Action<UIElement, Rect>? put)

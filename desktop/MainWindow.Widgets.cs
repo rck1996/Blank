@@ -511,9 +511,9 @@ public partial class MainWindow
     private void ShowCatalog()
     {
         if (privateBrowsing) return;
-        var panel = new WidgetPanel { Margin = new Thickness(0, 22, 0, 0), MaxColumns = 2 };
+        var panel = new WidgetPanel { Margin = new Thickness(0, 22, 0, 0), MaxColumns = 2, WidestColumn = 500 };
         foreach (var item in WidgetStore.Catalog.Where(item => !item.Flag("hidden"))) panel.Children.Add(CatalogCard(item));
-        ShowScreen("Widgets", null, "Se actualizan solos mientras miras el inicio. Arrástralos para ordenarlos.", panel);
+        ShowScreen("Widgets", null, "Se actualizan solos mientras miras el inicio. Arrástralos para ordenarlos.", panel, 960);
     }
 
     private Border CatalogCard(JsonObject item)
@@ -521,8 +521,8 @@ public partial class MainWindow
         string id = item.Text("id");
         var name = Ui.Text(item.Text("name"), 15, weight: 600).OneLine();
         var detail = Ui.Text(item.Text("detail"), 12.5, "Muted").Wrapped();
-        var texts = new StackPanel { Children = { name, detail }, Margin = new Thickness(0, 14, 0, 12) };
-        var actions = new Grid();
+        var texts = new StackPanel { Children = { name, detail }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+        var actions = new Grid { VerticalAlignment = VerticalAlignment.Center };
         void Actions()
         {
             actions.Children.Clear();
@@ -545,14 +545,14 @@ public partial class MainWindow
         }
         Actions();
         // The same drawing as the real one, with made-up data, and out of reach of the mouse and the keyboard.
-        var preview = new WidgetView((_, _) => { }, _ => { }, () => { }) { IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
+        var preview = new WidgetView((_, _) => { }, _ => { }, () => { }) { IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Top };
         KeyboardNavigation.SetTabNavigation(preview, KeyboardNavigationMode.None);
         preview.Show(item["preview"]);
-        var bottom = new StackPanel { Children = { texts, actions } };
+        DockPanel.SetDock(actions, Dock.Right);
+        var bottom = new DockPanel { Children = { actions, texts }, Margin = new Thickness(0, 16, 0, 0) };
         DockPanel.SetDock(bottom, Dock.Bottom);
         var card = Ui.Card(new DockPanel { Children = { bottom, preview } }, 18);
         card.CornerRadius = new CornerRadius(20);
-        card.SetValue(WidgetPanel.WideProperty, item.Text("size") != "small");
         return card;
     }
 }

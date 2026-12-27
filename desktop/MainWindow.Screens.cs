@@ -198,11 +198,11 @@ public partial class MainWindow
 
     // Screens
 
-    private void ShowScreen(string title, string? suffix, string? detail, UIElement content)
+    private void ShowScreen(string title, string? suffix, string? detail, UIElement content, double width = 640)
     {
         ClosePopup();
         var heading = suffix is null ? Ui.Text(title, 30, weight: 600) : Ui.Wordmark(30, suffix);
-        var column = new StackPanel { MaxWidth = 640, Margin = new Thickness(32, 28, 32, 48), Children = { heading } };
+        var column = new StackPanel { MaxWidth = width, Margin = new Thickness(32, 28, 32, 48), Children = { heading } };
         if (detail is not null)
         {
             var text = Ui.Text(detail, 14, "Muted").Wrapped();
