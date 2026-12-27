@@ -16,7 +16,7 @@ public partial class MainWindow
     private readonly WidgetStore widgets;
     private readonly WidgetRuntime widgetRuntime;
     private readonly PageReader pageReader;
-    private readonly WidgetPanel widgetPanel = new() { MaxWidth = 960, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly WidgetPanel widgetPanel = new() { MaxWidth = 1480, MaxColumns = 6, Margin = new Thickness(0, 6, 0, 0) };
     private readonly StackPanel widgetArea = new() { Margin = new Thickness(0, 26, 0, 0) };
     private readonly Dictionary<string, WidgetCard> cards = [];
     private readonly DispatcherTimer widgetClock = new() { Interval = TimeSpan.FromSeconds(1) };

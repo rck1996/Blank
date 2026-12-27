@@ -36,7 +36,8 @@ internal sealed class AdShield
                 if (!paths.TryGetValue(host, out var endpoints)) paths[host] = endpoints = [];
                 endpoints.Add(rule[slash..].TrimEnd('/'));
             }
-            var hiding = Asset("Blank.Cosmetics").Split('\n');
+            // On a computer, YouTube puts each ad inside a place of its grid, which has to go with it.
+            string[] hiding = [.. Asset("Blank.Cosmetics").Split('\n'), "youtube.com##ytd-rich-item-renderer:has(ytd-ad-slot-renderer)"];
             return new(domains, paths, hiding, new Cosmetics(hiding), Asset("Blank.Hide").Trim(), Asset("Blank.YouTube").Trim());
         }
 
