@@ -48,15 +48,34 @@ internal fun BrowserActivity.createPage(tab: Tab, load: Boolean = true): WebView
         setSupportMultipleWindows(true)
     }
     applyAgent(page, tab.desktop)
+    applyTextSize(page)
     CookieManager.getInstance().setAcceptThirdPartyCookies(page, false)
     page.webViewClient = PageClient(this, tab)
     page.webChromeClient = PageChrome(this, tab)
     page.setDownloadListener { url, agent, disposition, mime, _ -> download(url, agent, disposition, mime) }
     page.setOnLongClickListener { linkMenu(page) }
     tab.view = page
-    tab.cleaner = PageCleaner(page, ::protects).apply { protectVideo(shieldOn, shieldExceptions) }
-    if (load) tab.url?.let { page.loadUrl(it) }
+    tab.cleaner = PageCleaner(page, ::protects).apply { protectVideo(shieldOn, shieldExceptions, fastVideo) }
+    val state = tab.state
+    tab.state = null
+    if (load && (state == null || page.restoreState(state) == null)) tab.url?.let { page.loadUrl(it) }
     return page
+}
+
+/** Playing something, or holding text that has not been sent. */
+private const val IN_USE = "(function(){var i,e,m=document.querySelectorAll('video,audio');for(i=0;i<m.length;i++)if(!m[i].paused)return true;" +
+    "m=document.querySelectorAll('input,textarea,[contenteditable=true]');for(i=0;i<m.length;i++){e=m[i];" +
+    "if(e.isContentEditable?(e.textContent||'').trim():e.type==='hidden'?false:/^(checkbox|radio)$/.test(e.type)?e.checked!==e.defaultChecked:e.value!==e.defaultValue)return true;}return false})()"
+
+/** Releases the tabs that were left longest ago until only [keep] pages are loaded. Pages in use are left alone. */
+internal fun BrowserActivity.releaseTabs(keep: Int) {
+    val excess = tabs.count { it.view != null } - keep
+    if (excess <= 0) return
+    tabs.filter { it !== current && it.view != null && it.progress == 100 && it.error == null && it.url?.startsWith("https://") == true }
+        .sortedBy { it.usedAt }.take(excess).forEach { tab ->
+            val page = tab.view ?: return@forEach
+            page.evaluateJavascript(IN_USE) { answer -> if (answer == "false" && tab.view === page && tab !== current) tab.release() }
+        }
 }
 
 internal fun BlankActivity.applyAgent(page: WebView, desktop: Boolean) {
@@ -99,7 +118,10 @@ private class PageClient(private val activity: BrowserActivity, private val tab:
     }
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-        if (tab === activity.current) activity.sitePermissions.cancel(notify = true)
+        if (tab === activity.current) {
+            activity.sitePermissions.cancel(notify = true)
+            activity.closeReader()
+        }
         if (url != tab.failedUrl) tab.clearError()
         tab.url = url
         tab.host = Address.host(url)

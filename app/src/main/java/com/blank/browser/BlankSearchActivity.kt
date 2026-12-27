@@ -36,6 +36,8 @@ internal class BlankSearchActivity : SearchScreen() {
     private var version = 0
     private var mode = Mode.WEB
     private var showingResults = false
+    /** Opened from Android's share menu: saves the link and goes back to where the user was. */
+    private var shared = false
     private lateinit var search: EditText
     private lateinit var tabs: LinearLayout
     private lateinit var provider: TextView
@@ -92,7 +94,11 @@ internal class BlankSearchActivity : SearchScreen() {
         if (savedInstanceState == null && intent.action == Intent.ACTION_SEND) {
             val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty().take(8192)
             val address = Regex("https?://\\S+", RegexOption.IGNORE_CASE).find(text)?.value.orEmpty()
-            addLink(address, intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty())
+            if (address.isEmpty()) search.setText(text.trim().take(300))
+            else {
+                shared = true
+                addLink(address, intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty().take(300))
+            }
         }
     }
 
@@ -214,6 +220,7 @@ internal class BlankSearchActivity : SearchScreen() {
 
     private fun addLink(address: String = "", title: String = "") {
         sheet("Guardar enlace") { dialog ->
+            dialog.setOnDismissListener { if (shared) finish() }
             addView(label("El enlace queda guardado solo en este teléfono.", 14f, muted))
             val url = field("https://ejemplo.com", 4096, address).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
@@ -237,11 +244,12 @@ internal class BlankSearchActivity : SearchScreen() {
                 database.execute {
                     index.save(Hit(display, valid, source = "Guardado"))
                     runOnUiThread {
+                        toast("Enlace guardado")
                         dialog.dismiss()
+                        if (shared) return@runOnUiThread
                         mode = Mode.SAVED
                         search.setText("")
                         home()
-                        toast("Enlace guardado")
                     }
                 }
             }

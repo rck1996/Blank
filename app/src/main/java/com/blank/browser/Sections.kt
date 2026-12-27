@@ -203,6 +203,10 @@ internal fun BrowserActivity.privacy() {
             shieldChanged()
         })
         page.addView(listRow(R.drawable.ic_rotate_cw, "Listas públicas", filterStatus(), run = null).apply { setPadding(0, dp(6), 0, dp(6)) })
+        page.addView(switchRow("Inicio rápido en YouTube", "En prueba. Pide los vídeos sin anuncios para evitar la espera. Desactívalo si alguno no carga", fastVideo) { on ->
+            prefs.edit().putBoolean("youtube_fast", on).apply()
+            shieldChanged()
+        })
         if (shieldExceptions.isNotEmpty()) {
             page.section("Sitios sin protección")
             shieldExceptions.sorted().forEach { host ->

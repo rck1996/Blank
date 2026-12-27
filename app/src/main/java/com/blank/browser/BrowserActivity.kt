@@ -36,7 +36,8 @@ class BrowserActivity : BlankActivity() {
     @Volatile internal var shieldOn = true
     @Volatile internal var shieldExceptions: Set<String> = emptySet()
     /** Call after changing [shieldOn] or [shieldExceptions]. */
-    internal fun shieldChanged() = tabs.forEach { it.cleaner?.protectVideo(shieldOn, shieldExceptions) }
+    internal fun shieldChanged() = tabs.forEach { it.cleaner?.protectVideo(shieldOn, shieldExceptions, fastVideo) }
+    internal val fastVideo get() = prefs.getBoolean("youtube_fast", false)
     internal val blockedTotal = AtomicLong()
     internal fun protects(host: String): Boolean = shieldOn && Shield.normalizeHost(host) !in shieldExceptions
     internal val selectedEngineId get() = prefs.getString("engine", null)
@@ -49,6 +50,10 @@ class BrowserActivity : BlankActivity() {
     private var closedTab: ClosedTab? = null
     internal val canReopenTab get() = closedTab != null
     internal var current: Tab? = null
+    /** The reading view that covers the current page, if it is open. */
+    internal var reader: android.webkit.WebView? = null
+        private set
+    private val activePage get() = reader ?: current?.view
     internal var screen = Screen.HOME
     private var returnToPage = false
     /** Runs when the visible screen is replaced: saves the editor, stops widgets. */
@@ -157,6 +162,7 @@ class BrowserActivity : BlankActivity() {
             when {
                 address.hasFocus() -> address.setText("")
                 tab == null -> {}
+                reader != null -> closeReader()
                 tab.progress < 100 -> tab.view?.stopLoading()
                 else -> { tab.reload(); showPage() }
             }
@@ -203,12 +209,12 @@ class BrowserActivity : BlankActivity() {
             setHintTextColor(palette.muted)
             background = null
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setOnEditorActionListener { _, _, _ -> current?.view?.findNext(true); true }
+            setOnEditorActionListener { _, _, _ -> activePage?.findNext(true); true }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable) {
-                    val page = current?.view ?: return
+                    val page = activePage ?: return
                     page.setFindListener { active, total, _ -> matches.text = if (findField.text.isEmpty()) "" else if (total == 0) "0" else "${active + 1}/$total" }
                     page.findAllAsync(s.toString())
                 }
@@ -220,8 +226,8 @@ class BrowserActivity : BlankActivity() {
             setPadding(dp(16), 0, 0, 0)
             addView(findField, LinearLayout.LayoutParams(0, MATCH, 1f))
             addView(matches)
-            addView(iconButton(R.drawable.ic_chevron_up, "Anterior") { current?.view?.findNext(false) }, LinearLayout.LayoutParams(dp(44), dp(48)))
-            addView(iconButton(R.drawable.ic_chevron_down, "Siguiente") { current?.view?.findNext(true) }, LinearLayout.LayoutParams(dp(44), dp(48)))
+            addView(iconButton(R.drawable.ic_chevron_up, "Anterior") { activePage?.findNext(false) }, LinearLayout.LayoutParams(dp(44), dp(48)))
+            addView(iconButton(R.drawable.ic_chevron_down, "Siguiente") { activePage?.findNext(true) }, LinearLayout.LayoutParams(dp(44), dp(48)))
             addView(iconButton(R.drawable.ic_x, "Cerrar búsqueda") { closeFind() }, LinearLayout.LayoutParams(dp(44), dp(48)))
         }
         chrome.addView(findRow, LinearLayout.LayoutParams(MATCH, dp(48)).apply { setMargins(dp(16), dp(6), dp(16), dp(6)) })
@@ -238,7 +244,7 @@ class BrowserActivity : BlankActivity() {
         if (findRow.visibility != View.VISIBLE) return
         hideKeyboard()
         findField.setText("")
-        current?.view?.clearMatches()
+        activePage?.clearMatches()
         findRow.visibility = View.GONE
         root.requestFocus()
         refreshChrome()
@@ -264,8 +270,8 @@ class BrowserActivity : BlankActivity() {
         siteButton.contentDescription = if (page) "Protección de este sitio" else "Buscar"
         val loading = page && tab != null && tab.progress < 100
         addressAction.visibility = if (typing || page) View.VISIBLE else View.INVISIBLE
-        addressAction.setImageResource(if (typing || loading) R.drawable.ic_x else R.drawable.ic_rotate_cw)
-        addressAction.contentDescription = if (typing) "Borrar texto" else if (loading) "Detener" else "Recargar"
+        addressAction.setImageResource(if (typing || loading || reader != null) R.drawable.ic_x else R.drawable.ic_rotate_cw)
+        addressAction.contentDescription = if (typing) "Borrar texto" else if (reader != null) "Salir del modo lectura" else if (loading) "Detener" else "Recargar"
         progress.scaleX = if (loading) maxOf(5, tab!!.progress) / 100f else 0f
         val canGoForward = if (page) tab?.view?.canGoForward() == true else screen == Screen.HOME && tab?.url != null
         backButton.alpha = if (screen == Screen.HOME) .3f else 1f
@@ -383,6 +389,7 @@ class BrowserActivity : BlankActivity() {
     /** Swaps the visible screen. Every section goes through here so that leaving one always cleans up. */
     internal fun setScreen(next: Screen, view: View) {
         if (next != Screen.PAGE || view.parent !== body) sitePermissions.cancel(notify = true)
+        closeReader()
         captureCurrent()
         if (screen == Screen.PAGE && next != Screen.PAGE) current?.view?.onPause()
         if (next != screen) returnToPage = when {
@@ -408,6 +415,26 @@ class BrowserActivity : BlankActivity() {
         page.onResume()
         if (screen != Screen.PAGE || page.parent !== body) setScreen(Screen.PAGE, page)
         refreshError()
+        refreshChrome()
+        tab.usedAt = android.os.SystemClock.elapsedRealtime()
+        releaseTabs(LOADED_TABS)
+    }
+
+    internal fun showReader(view: android.webkit.WebView) {
+        closeFind()
+        closeReader()
+        reader = view
+        body.addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
+        suggestions?.bringToFront()
+        refreshChrome()
+    }
+
+    internal fun closeReader() {
+        val view = reader ?: return
+        closeFind()
+        reader = null
+        body.removeView(view)
+        view.destroy()
         refreshChrome()
     }
 
@@ -442,6 +469,7 @@ class BrowserActivity : BlankActivity() {
             findRow.visibility == View.VISIBLE -> closeFind()
             screen == Screen.HOME -> moveTaskToBack(true)
             screen != Screen.PAGE -> closeSection()
+            reader != null -> closeReader()
             tab?.view?.canGoBack() == true -> { tab.clearError(); refreshError(); tab.view?.goBack() }
             else -> home()
         }
@@ -488,6 +516,7 @@ class BrowserActivity : BlankActivity() {
 
     internal fun applyTheme() {
         val active = screen
+        closeReader()
         captureCurrent()
         leave?.invoke()
         leave = null
@@ -549,6 +578,14 @@ class BrowserActivity : BlankActivity() {
         super.onPause()
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Android is short of memory: better to load a page again than to lose the whole session.
+        @Suppress("DEPRECATION")
+        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_BACKGROUND) releaseTabs(1)
+    }
+
     override fun onStop() {
         saveDraft?.invoke()
         super.onStop()
@@ -561,11 +598,14 @@ class BrowserActivity : BlankActivity() {
         leave?.invoke()
         leave = null
         exitFullscreen()
+        closeReader()
         tabs.forEach { it.destroy() }
         super.onDestroy()
     }
 
     internal companion object {
+        /** Pages kept in memory at the same time, counting the visible one. */
+        private const val LOADED_TABS = 5
         const val REQUEST_OPEN = 701
         const val REQUEST_CREATE = 702
         const val REQUEST_UPLOAD = 703

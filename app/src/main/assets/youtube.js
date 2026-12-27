@@ -1,7 +1,7 @@
 // Runs before YouTube's own code. Removes the ad breaks from the description of each video, and skips any that
 // still starts. YouTube changes often, so every step fails quietly and leaves the page as it was.
-// Called with the sites where protection is off.
-(function (exceptions) {
+// Called with the sites where protection is off, and whether to ask for videos without ads.
+(function (exceptions, fast) {
   if (window.top !== window && !/^\/embed\//.test(location.pathname)) return;
   var parents = location.ancestorOrigins;
   var site = parents && parents.length ? new URL(parents[parents.length - 1]).hostname : location.hostname;
@@ -20,6 +20,19 @@
   JSON.parse = function () { return clean(parse.apply(this, arguments)); };
   var json = Response.prototype.json;
   Response.prototype.json = function () { return json.apply(this, arguments).then(clean); };
+  if (fast) {
+    // YouTube makes the video wait for an ad that it has already chosen, even if the ad is never shown.
+    var stringify = JSON.stringify;
+    JSON.stringify = function (value) {
+      try {
+        [value, value && value.playerRequest].forEach(function (request) {
+          var context = request && request.playbackContext && request.playbackContext.contentPlaybackContext;
+          if (context) context.isInlinePlaybackNoAd = true;
+        });
+      } catch (e) {}
+      return stringify.apply(this, arguments);
+    };
+  }
   try {
     var initial;
     Object.defineProperty(window, 'ytInitialPlayerResponse', {

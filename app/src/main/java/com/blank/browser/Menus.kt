@@ -9,7 +9,7 @@ internal fun BrowserActivity.mainMenu() {
         fun item(icon: Int, name: String, run: () -> Unit) = panel.addView(listRow(icon, name) { dialog.dismiss(); run() })
         val url = tab?.url
         if (tab != null && url != null) {
-            val quick = LinearLayout(this)
+            var quick = LinearLayout(this)
             fun action(icon: Int, name: String, on: Boolean, run: () -> Unit) {
                 val cell = column().apply {
                     gravity = Gravity.CENTER
@@ -29,6 +29,10 @@ internal fun BrowserActivity.mainMenu() {
             }
             action(R.drawable.ic_share_2, "Compartir", false) { share(url, tab.title) }
             action(R.drawable.ic_search, "Buscar", false) { openFind() }
+            panel.addView(quick)
+            quick = LinearLayout(this)
+            action(R.drawable.ic_book_open, "Lectura", reader != null) { if (reader != null) closeReader() else openReader() }
+            action(R.drawable.ic_a_large_small, "Texto", pageTextSize != 100) { textSheet() }
             action(R.drawable.ic_monitor, "Escritorio", tab.desktop) {
                 tab.desktop = !tab.desktop
                 tab.view?.let { applyAgent(it, tab.desktop) }

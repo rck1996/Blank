@@ -28,13 +28,20 @@ jobs:
           chmod 600 "$RUNNER_TEMP/blank.keystore"
           echo "BLANK_KEYSTORE_FILE=$RUNNER_TEMP/blank.keystore" >> "$GITHUB_ENV"
           echo "SIGNED=true" >> "$GITHUB_ENV"
-      - run: gradle testDebugUnitTest assembleDebug
+      - run: gradle testDebugUnitTest assembleDebug assembleRelease
       - name: Check signature
         if: env.SIGNED == 'true'
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee certs.txt
-          grep -qi 3d14fd9b325950a9d2eb9145223dfd6c47b9d834f31b4fc884c5055d0f4f04fb certs.txt
+          for apk in app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/debug/app-debug.apk; do
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | tee certs.txt
+            grep -qi 3d14fd9b325950a9d2eb9145223dfd6c47b9d834f31b4fc884c5055d0f4f04fb certs.txt
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: blank-android-alpha
+          path: app/build/outputs/apk/release/*.apk
+      # Same app and key, with WebView debugging, to look into problems on a phone.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blank-android-debug
           path: app/build/outputs/apk/debug/*.apk
