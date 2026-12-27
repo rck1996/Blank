@@ -43,6 +43,9 @@ internal fun BrowserActivity.mainMenu() {
             }
         }
         item(R.drawable.ic_plus, "Nueva pestaña") { newTab() }
+        item(R.drawable.ic_shield, "Navegación privada") {
+            startActivity(android.content.Intent(this, PrivateActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
         if (screen == Screen.HOME) item(R.drawable.ic_house, "Gestionar accesos") { manageShortcuts() }
         item(R.drawable.ic_bookmark, "Favoritos e historial") { library() }
         item(R.drawable.ic_code, "blank.studio") { studio() }
@@ -70,6 +73,7 @@ internal fun BrowserActivity.siteSheet() {
             panel.addView(label("La protección está desactivada en todo el navegador.", 14f).apply { setPadding(dp(8), 0, dp(8), dp(12)) })
         }
         panel.addView(listRow(R.drawable.ic_shield, "blank.privacy") { dialog.dismiss(); privacy() })
+        panel.addView(listRow(R.drawable.ic_settings, "Permisos del sitio") { dialog.dismiss(); sitePermissions.reopenControls(tab) })
         panel.addView(listRow(R.drawable.ic_copy, "Copiar enlace") { dialog.dismiss(); tab.url?.let { copy(it) } })
     }
 }

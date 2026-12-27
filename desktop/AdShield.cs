@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Net;
 
 namespace Blank.Desktop;
 
@@ -7,17 +9,25 @@ internal sealed record ShieldPreferences(bool Enabled, string[] Exceptions);
 internal sealed class AdShield
 {
     private readonly string settings;
+    private readonly string filterCache;
     private readonly HashSet<string> domains = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> paths = new(StringComparer.Ordinal);
     private ShieldPreferences preferences = new(true, []);
+    private HashSet<string> onlineDomains = [];
+    private const string FilterSource = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/light-onlydomains.txt";
+    private const int MaxFilterSize = 5 * 1024 * 1024;
+    private static readonly Regex Domain = new(@"^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$", RegexOptions.NonBacktracking);
+    private static readonly HttpClient Filters = new(new HttpClientHandler { AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All })
+        { Timeout = TimeSpan.FromSeconds(20) };
     internal string CosmeticScript { get; }
     internal bool Enabled => preferences.Enabled;
     internal bool HadSettingsError { get; private set; }
 
-    internal AdShield(string profile)
+    internal AdShield(string profile, bool privateBrowsing = false)
     {
         settings = Path.Combine(profile, "shield.json");
-        if (File.Exists(settings))
+        filterCache = Path.Combine(profile, "shield-domains.txt");
+        if (!privateBrowsing && File.Exists(settings))
         {
             try
             {
@@ -60,7 +70,8 @@ internal sealed class AdShield
             if (paths.TryGetValue(candidate, out var endpoints) && endpoints.Any(endpoint =>
                 request.AbsolutePath == endpoint || request.AbsolutePath.StartsWith(endpoint + "/", StringComparison.Ordinal)))
                 return true;
-            if (domains.Contains(candidate) && page != candidate && !page.EndsWith("." + candidate, StringComparison.Ordinal))
+            if ((domains.Contains(candidate) || Volatile.Read(ref onlineDomains).Contains(candidate)) &&
+                page != candidate && !page.EndsWith("." + candidate, StringComparison.Ordinal))
                 return true;
             candidate = candidate[(candidate.IndexOf('.') + 1)..];
         }
@@ -68,6 +79,49 @@ internal sealed class AdShield
     }
 
     internal void SetEnabled(bool enabled) => Save(preferences with { Enabled = enabled });
+
+    internal async Task RefreshFiltersAsync(bool allowDownload = true)
+    {
+        try
+        {
+            var cache = new FileInfo(filterCache);
+            if (cache.Exists && cache.Length is > 0 and <= MaxFilterSize)
+            {
+                var previous = ParseDomains(await File.ReadAllTextAsync(filterCache).ConfigureAwait(false));
+                if (previous.Count >= 1000)
+                {
+                    Volatile.Write(ref onlineDomains, previous);
+                    if (cache.LastWriteTimeUtc <= DateTime.UtcNow && DateTime.UtcNow - cache.LastWriteTimeUtc < TimeSpan.FromDays(3)) return;
+                }
+            }
+            if (!allowDownload) return;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var response = await Filters.GetAsync(FilterSource, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            if (response.StatusCode != HttpStatusCode.OK) return;
+            await using var body = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            using var bytes = new MemoryStream();
+            var buffer = new byte[8192];
+            int count;
+            while ((count = await body.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0)
+            {
+                if (bytes.Length + count > MaxFilterSize) return;
+                bytes.Write(buffer, 0, count);
+            }
+            string source = System.Text.Encoding.UTF8.GetString(bytes.ToArray());
+            var parsed = ParseDomains(source);
+            if (parsed.Count < 1000) return;
+            ProfileFiles.SaveText(filterCache, source);
+            Volatile.Write(ref onlineDomains, parsed);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or OperationCanceledException)
+        {
+            // Leave the bundled and last validated rules available.
+        }
+    }
+
+    private static HashSet<string> ParseDomains(string text) => text.Split('\n')
+        .Select(line => line.Trim().ToLowerInvariant())
+        .Where(line => line.Length <= 253 && Domain.IsMatch(line)).Take(200_000).ToHashSet(StringComparer.Ordinal);
 
     internal void SetException(string host, bool excepted)
     {

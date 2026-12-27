@@ -33,14 +33,16 @@ internal sealed record Shortcut(string Title, string Url)
 
 internal static class ProfileFiles
 {
-    internal static void SaveJson<T>(string path, T data)
+    internal static void SaveJson<T>(string path, T data) => SaveText(path, JsonSerializer.Serialize(data));
+
+    internal static void SaveText(string path, string text)
     {
         string directory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(directory);
         string pending = Path.Combine(directory, $".blank-{Guid.NewGuid():N}.tmp");
         try
         {
-            File.WriteAllText(pending, JsonSerializer.Serialize(data));
+            File.WriteAllText(pending, text);
             File.Move(pending, path, overwrite: true);
         }
         finally

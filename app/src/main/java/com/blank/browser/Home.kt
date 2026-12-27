@@ -11,12 +11,19 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import org.json.JSONException
 import org.json.JSONObject
+import org.json.JSONArray
 
-internal const val MAX_WIDGETS = 4
+internal const val MAX_WIDGETS = 8
 internal const val MAX_SHORTCUTS = 12
 
 internal fun BlankActivity.widgetLibrary(): JSONObject = try { JSONObject(prefs.getString("widgets_v2", "{}") ?: "{}") } catch (_: JSONException) { JSONObject() }
 internal fun BlankActivity.saveWidgets(library: JSONObject) = prefs.edit().putString("widgets_v2", library.toString()).apply()
+
+internal fun BlankActivity.widgetOrder(library: JSONObject): List<String> {
+    val saved = runCatching { JSONArray(prefs.getString("widgets_order", "[]")) }.getOrElse { JSONArray() }
+    return ((0 until saved.length()).map(saved::optString) + library.keys().asSequence().toList())
+        .distinct().filter(library::has)
+}
 
 /** Installs or updates a widget. Returns false when the home screen is full. */
 internal fun BlankActivity.installWidget(id: String, entry: JSONObject): Boolean {
@@ -64,7 +71,7 @@ internal fun BrowserActivity.home() {
     val runtimes = mutableListOf<WidgetRuntime>()
     val library = widgetLibrary()
     val cards = mutableListOf<View>()
-    library.keys().asSequence().toList().forEach { id -> library.optJSONObject(id)?.let { cards += widgetCard(id, it, runtimes) } }
+    widgetOrder(library).forEach { id -> library.optJSONObject(id)?.let { cards += widgetCard(id, it, runtimes) } }
     legacyWidget()?.let { cards += it }
     if (prefs.getBoolean("show_note", false)) cards += noteCard()
     if (cards.isEmpty()) cards += card {
@@ -210,6 +217,10 @@ private fun BrowserActivity.widgetCard(id: String, entry: JSONObject, runtimes: 
         header.addView(oneLine(label(name, 13f, palette.muted, 500)), LinearLayout.LayoutParams(0, WRAP, 1f))
         header.addView(iconButton(R.drawable.ic_ellipsis, "Opciones de $name", palette.muted) { widgetMenu(id, name) }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = -dp(10) })
         addView(header)
+        if (entry.optBoolean("restoredPaused")) {
+            addView(label("Widget restaurado, pendiente de activar", 14f, palette.muted))
+            return@card
+        }
         if (repo.isNotEmpty()) {
             if (entry.optBoolean("networkRevoked")) addView(label("Permiso de red revocado", 14f, palette.muted)) else attachGitHub(this, repo)
             return@card
@@ -218,12 +229,12 @@ private fun BrowserActivity.widgetCard(id: String, entry: JSONObject, runtimes: 
         addView(content)
         renderWidget(content, entry.optString("value").ifEmpty { "…" }, ::openInNewTab) { _, _ -> }
         val source = catalogSource(id) ?: entry.optString("source")
-        if (source.isNotEmpty() && source.length <= 32000) runtimes += runWidget(content, source, SavedStorage(prefs, id), entry.optString("host") == "api.github.com", entry.optInt("interval"))
+        if (source.isNotEmpty() && source.length <= 32000) runtimes += runWidget(content, source, SavedStorage(prefs, id), entry.optString("host"), entry.optInt("interval"))
     }
 }
 
 /** Runs [source] and keeps [content] up to date every [interval] seconds, or only on events when it is 0. */
-private fun BrowserActivity.runWidget(content: LinearLayout, source: String, storage: WidgetStorage, network: Boolean, interval: Int): WidgetRuntime {
+private fun BrowserActivity.runWidget(content: LinearLayout, source: String, storage: WidgetStorage, network: String, interval: Int): WidgetRuntime {
     lateinit var runtime: WidgetRuntime
     val tick = object : Runnable {
         override fun run() {
@@ -250,6 +261,20 @@ internal fun BrowserActivity.widgetMenu(id: String, name: String) {
         refresh()
     }
     val options = mutableListOf<BlankActivity.Option>()
+    val order = widgetOrder(widgetLibrary())
+    val position = order.indexOf(id)
+    fun move(destination: Int) {
+        val next = order.toMutableList().apply { add(destination, removeAt(position)) }
+        prefs.edit().putString("widgets_order", JSONArray(next).toString()).apply()
+        refresh()
+    }
+    if (position > 0) options += BlankActivity.Option(R.drawable.ic_chevron_up, "Mover arriba") { move(position - 1) }
+    if (position >= 0 && position < order.lastIndex) options += BlankActivity.Option(R.drawable.ic_chevron_down, "Mover abajo") { move(position + 1) }
+    if (entry.optBoolean("restoredPaused")) {
+        options += BlankActivity.Option(R.drawable.ic_check, "Activar widget restaurado") {
+            confirm("¿Activar este widget?", "Se ejecutará el código guardado en la copia.", "Activar") { change { it.remove("restoredPaused") } }
+        }
+    }
     val repo = entry.optString("repo")
     if (repo.isNotEmpty()) {
         options += githubOptions(repo)
@@ -263,7 +288,16 @@ internal fun BrowserActivity.widgetMenu(id: String, name: String) {
                 null
             }
         }
-        if (entry.optString("host").isNotEmpty()) options += BlankActivity.Option(R.drawable.ic_globe, "Revocar red", entry.optString("host")) { change { it.remove("host") } }
+        options += BlankActivity.Option(R.drawable.ic_globe, "Permiso de red", entry.optString("host").ifEmpty { "Sin acceso" }) {
+            val choices = WidgetNetwork.hosts.map { host ->
+                BlankActivity.Option(R.drawable.ic_globe, host, selected = host == entry.optString("host")) {
+                    confirm("¿Permitir conexión?", "Este widget podrá consultar las rutas públicas autorizadas de $host.", "Permitir") {
+                        change { it.put("host", host) }
+                    }
+                }
+            } + BlankActivity.Option(R.drawable.ic_shield_off, "Sin acceso de red") { change { it.remove("host") } }
+            menu("Red de $name", choices)
+        }
         options += BlankActivity.Option(R.drawable.ic_file_code, "Abrir copia en blank.studio") { openInStudio(name, catalogSource(id) ?: entry.optString("source")) }
         options += BlankActivity.Option(R.drawable.ic_rotate_cw, "Borrar datos guardados") {
             confirm("¿Borrar los datos?", "Se eliminará todo lo que $name ha guardado en este dispositivo.", "Borrar") { clearWidgetData(id); refresh() }

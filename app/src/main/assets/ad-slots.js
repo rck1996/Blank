@@ -10,5 +10,11 @@
       display: none !important;
     }
   `;
+  if (location.hostname === 'youtube.com' || location.hostname.endsWith('.youtube.com')) {
+    style.textContent += `
+      ytd-ad-slot-renderer, ytd-display-ad-renderer, ytd-promoted-sparkles-web-renderer,
+      ytm-promoted-sparkles-web-renderer { display: none !important; }
+    `;
+  }
   (document.head || document.documentElement).append(style);
 })();

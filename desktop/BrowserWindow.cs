@@ -8,6 +8,7 @@ namespace Blank.Desktop;
 internal sealed class BrowserWindow : Form
 {
     private readonly string profile;
+    private readonly bool privateBrowsing;
     private readonly TextBox address = new();
     private readonly TextBox homeAddress = new();
     private readonly Panel home = new() { Dock = DockStyle.Fill };
@@ -39,29 +40,31 @@ internal sealed class BrowserWindow : Form
     private Uri? shieldPage;
     private int blockedOnPage;
 
-    internal BrowserWindow(string? profileDirectory = null)
+    internal BrowserWindow(string? profileDirectory = null, bool privateBrowsing = false)
     {
+        this.privateBrowsing = privateBrowsing;
         profile = profileDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Blank");
-        shield = new AdShield(profile);
+        shield = new AdShield(profile, privateBrowsing);
+        _ = shield.RefreshFiltersAsync(allowDownload: !privateBrowsing);
         library = new BrowserLibrary(Path.Combine(profile, "library.json"));
-        try { library.Load(); }
+        try { if (!privateBrowsing) library.Load(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             libraryLoadFailed = true;
         }
         try
         {
-            shortcuts = Shortcut.Load(ShortcutsPath);
+            shortcuts = privateBrowsing ? [] : Shortcut.Load(ShortcutsPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             shortcuts = [];
             shortcutsLoadFailed = true;
         }
-        Text = "blank.";
+        Text = WindowTitle;
         Size = new Size(1100, 740);
-        MinimumSize = new Size(730, 545);
+        MinimumSize = new Size(privateBrowsing ? 665 : 860, 545);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Cream;
         ForeColor = Ink;
@@ -74,14 +77,15 @@ internal sealed class BrowserWindow : Form
         var bar = new TableLayoutPanel
         {
             Dock = DockStyle.Top, Height = 64, Padding = new Padding(20, 11, 20, 11),
-            ColumnCount = 10, RowCount = 1, BackColor = Cream
+            ColumnCount = 11, RowCount = 1, BackColor = Cream
         };
         bar.Paint += (_, e) =>
         {
             using var pen = new Pen(Line);
             e.Graphics.DrawLine(pen, 0, bar.Height - 1, bar.Width, bar.Height - 1);
         };
-        foreach (int width in new[] { 86, 38, 38, 42, 0, 48, 36, 102, 88, 86 })
+        foreach (int width in new[] { 86, 38, 38, 42, 0, 48, privateBrowsing ? 0 : 36, 102,
+            privateBrowsing ? 0 : 88, privateBrowsing ? 0 : 86, 78 })
             bar.ColumnStyles.Add(width == 0
                 ? new ColumnStyle(SizeType.Percent, 100)
                 : new ColumnStyle(SizeType.Absolute, width));
@@ -110,8 +114,14 @@ internal sealed class BrowserWindow : Form
         bar.Controls.Add(favorite, 6, 0);
         protection = Button("Protección", "Protección contra anuncios y rastreo", ShowProtection);
         bar.Controls.Add(protection, 7, 0);
-        bar.Controls.Add(Button("Biblioteca", "Abrir biblioteca", () => ShowLibrary()), 8, 0);
-        bar.Controls.Add(Button("Buscador", "Configurar buscador", ConfigureSearch), 9, 0);
+        if (!privateBrowsing)
+        {
+            bar.Controls.Add(Button("Biblioteca", "Abrir biblioteca", () => ShowLibrary()), 8, 0);
+            bar.Controls.Add(Button("Buscador", "Configurar buscador", ConfigureSearch), 9, 0);
+        }
+        bar.Controls.Add(Button(privateBrowsing ? "Cerrar" : "Privada",
+            privateBrowsing ? "Cerrar sesión privada" : "Nueva ventana privada",
+            privateBrowsing ? Close : OpenPrivateWindow), 10, 0);
 
         homeGo = Button("Buscar", "Buscar desde inicio", () => SubmitAddress(homeAddress), primary: true);
         BuildHome();
@@ -169,17 +179,20 @@ internal sealed class BrowserWindow : Form
         group.SetColumnSpan(searchProvider, 2);
         for (int column = 0; column < shortcutsGrid.ColumnCount; column++)
             shortcutsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
-        group.Controls.Add(shortcutsGrid, 0, 3);
-        group.SetColumnSpan(shortcutsGrid, 2);
+        if (!privateBrowsing)
+        {
+            group.Controls.Add(shortcutsGrid, 0, 3);
+            group.SetColumnSpan(shortcutsGrid, 2);
+        }
         home.Controls.Add(group);
         home.Layout += (_, _) =>
         {
             int width = Math.Min(home.LogicalToDeviceUnits(560), Math.Max(1, home.Width - home.LogicalToDeviceUnits(48)));
-            int height = home.LogicalToDeviceUnits(216 + shortcutsGrid.RowCount * 84);
+            int height = home.LogicalToDeviceUnits(216 + (privateBrowsing ? 0 : shortcutsGrid.RowCount * 84));
             int top = Math.Max(home.LogicalToDeviceUnits(18), (home.Height - height) * 2 / 5);
             group.SetBounds((home.Width - width) / 2, top, width, height);
         };
-        RenderShortcuts();
+        if (!privateBrowsing) RenderShortcuts();
     }
 
     private string ShortcutsPath => Path.Combine(profile, "shortcuts.json");
@@ -334,7 +347,7 @@ internal sealed class BrowserWindow : Form
         addressField.Visible = false;
         go.Visible = false;
         favorite.Visible = false;
-        Text = "blank.";
+        Text = WindowTitle;
         status.Text = shortcutsLoadFailed ? "No se pudieron leer los accesos directos guardados." : "";
         UpdateNavigation();
         UpdateProtection();
@@ -356,12 +369,12 @@ internal sealed class BrowserWindow : Form
         if (host is not null)
         {
             menu.Items.Add(new ToolStripMenuItem($"Peticiones bloqueadas en esta página: {blockedOnPage}") { Enabled = false });
-            var site = new ToolStripMenuItem($"Protección en {host}") { Checked = !shield.IsExcepted(host), Enabled = shield.Enabled };
+            var site = new ToolStripMenuItem($"Protección en {host}") { Checked = !shield.IsExcepted(host), Enabled = shield.Enabled && !privateBrowsing };
             site.Click += (_, _) => ChangeProtection(() => shield.SetException(host, site.Checked));
             menu.Items.Add(site);
             menu.Items.Add(new ToolStripSeparator());
         }
-        var global = new ToolStripMenuItem("Protección en Blank") { Checked = shield.Enabled };
+        var global = new ToolStripMenuItem("Protección en Blank") { Checked = shield.Enabled, Enabled = !privateBrowsing };
         global.Click += (_, _) => ChangeProtection(() => shield.SetEnabled(!shield.Enabled));
         menu.Items.Add(global);
         menu.Closed += (_, _) => menu.Dispose();
@@ -370,6 +383,7 @@ internal sealed class BrowserWindow : Form
 
     private void ChangeProtection(Action change)
     {
+        if (privateBrowsing) return;
         try
         {
             change();
@@ -384,6 +398,7 @@ internal sealed class BrowserWindow : Form
 
     private void ShowLibrary(bool history = false)
     {
+        if (privateBrowsing) return;
         if (libraryLoadFailed)
         {
             MessageBox.Show(this, "No se pudo leer la biblioteca guardada.", "Biblioteca");
@@ -397,14 +412,14 @@ internal sealed class BrowserWindow : Form
     private void UpdateFavorite()
     {
         bool saved = loadedAddress is { } current && library.IsFavorite(current);
-        favorite.Enabled = loadedAddress is not null && !libraryLoadFailed;
+        favorite.Enabled = !privateBrowsing && loadedAddress is not null && !libraryLoadFailed;
         favorite.Text = saved ? "★" : "☆";
         favorite.AccessibleName = saved ? "Quitar de favoritos" : "Guardar en favoritos";
     }
 
     private void ToggleFavorite()
     {
-        if (loadedAddress is not { } current || libraryLoadFailed) return;
+        if (privateBrowsing || loadedAddress is not { } current || libraryLoadFailed) return;
         var entry = LibraryEntry.ForPage(current, page.CoreWebView2.DocumentTitle);
         try
         {
@@ -428,7 +443,15 @@ internal sealed class BrowserWindow : Form
 
     private void UpdateSearchProvider()
     {
-        searchProvider.Text = searchEndpoint is null ? "Buscador activo · DuckDuckGo" : "Buscador activo · Blank.search";
+        searchProvider.Text = privateBrowsing ? "Sesión privada · Sin historial de Blank"
+            : searchEndpoint is null ? "Buscador activo · DuckDuckGo" : "Buscador activo · Blank.search";
+    }
+
+    private string WindowTitle => privateBrowsing ? "blank. · Privado" : "blank.";
+
+    private void OpenPrivateWindow()
+    {
+        if (!privateBrowsing) new BrowserWindow(profile, privateBrowsing: true).Show(this);
     }
 
     private static Button Button(string text, string accessibleName, Action action, bool primary = false)
@@ -450,9 +473,16 @@ internal sealed class BrowserWindow : Form
         status.Text = "Iniciando navegador…";
         try
         {
-            var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(profile, "WebView2"));
+            var folder = privateBrowsing ? "PrivateWebView2" : "WebView2";
+            var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(profile, folder));
             if (IsDisposed) return;
-            await page.EnsureCoreWebView2Async(environment);
+            if (privateBrowsing)
+            {
+                var options = environment.CreateCoreWebView2ControllerOptions();
+                options.IsInPrivateModeEnabled = true;
+                await page.EnsureCoreWebView2Async(environment, options);
+            }
+            else await page.EnsureCoreWebView2Async(environment);
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -469,6 +499,13 @@ internal sealed class BrowserWindow : Form
         var browser = page.CoreWebView2;
         browser.Settings.IsWebMessageEnabled = false;
         browser.Settings.AreHostObjectsAllowed = false;
+        if (privateBrowsing)
+        {
+            browser.Settings.IsPasswordAutosaveEnabled = false;
+            browser.Settings.IsGeneralAutofillEnabled = false;
+        }
+        browser.PermissionRequested += (_, e) => RequestSitePermission(e);
+        browser.DownloadStarting += (_, e) => SaveDownload(e);
         browser.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
         browser.WebResourceRequested += (_, e) =>
         {
@@ -508,7 +545,7 @@ internal sealed class BrowserWindow : Form
             if (!e.IsSuccess || !Address.TryWebUri(browser.Source, out var current)) return;
             loadedAddress = current;
             UpdateFavorite();
-            if (!libraryLoadFailed)
+            if (!privateBrowsing && !libraryLoadFailed)
             {
                 try { library.Visit(LibraryEntry.ForPage(current, browser.DocumentTitle)); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -529,7 +566,7 @@ internal sealed class BrowserWindow : Form
         browser.DocumentTitleChanged += (_, _) =>
         {
             if (page.Visible)
-                Text = string.IsNullOrWhiteSpace(browser.DocumentTitle) ? "blank." : $"{browser.DocumentTitle} · blank.";
+                Text = string.IsNullOrWhiteSpace(browser.DocumentTitle) ? WindowTitle : $"{browser.DocumentTitle} · {WindowTitle}";
         };
         browser.NewWindowRequested += (_, e) =>
         {
@@ -542,12 +579,12 @@ internal sealed class BrowserWindow : Form
         go.Enabled = true;
         homeAddress.Enabled = true;
         homeGo.Enabled = true;
-        RenderShortcuts();
+        if (!privateBrowsing) RenderShortcuts();
         UpdateNavigation();
         status.Text = shortcutsLoadFailed ? "No se pudieron leer los accesos directos guardados." : "";
         try
         {
-            if (File.Exists(SearchSettingsPath) && Address.TrySearchEndpoint(File.ReadAllText(SearchSettingsPath), out var saved))
+            if (!privateBrowsing && File.Exists(SearchSettingsPath) && Address.TrySearchEndpoint(File.ReadAllText(SearchSettingsPath), out var saved))
                 searchEndpoint = saved;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -579,7 +616,7 @@ internal sealed class BrowserWindow : Form
         home.Visible = false;
         addressField.Visible = true;
         go.Visible = true;
-        favorite.Visible = true;
+        favorite.Visible = !privateBrowsing;
         loadedAddress = null;
         UpdateFavorite();
         page.BringToFront();
@@ -607,7 +644,10 @@ internal sealed class BrowserWindow : Form
             case Keys.F5 when reload.Enabled:
                 page.CoreWebView2.Reload();
                 return true;
-            case Keys.Control | Keys.H:
+            case Keys.Control | Keys.Shift | Keys.N when !privateBrowsing:
+                OpenPrivateWindow();
+                return true;
+            case Keys.Control | Keys.H when !privateBrowsing:
                 ShowLibrary(history: true);
                 return true;
             case Keys.Control | Keys.D when favorite.Visible && favorite.Enabled:
@@ -616,6 +656,71 @@ internal sealed class BrowserWindow : Form
             default:
                 return base.ProcessCmdKey(ref msg, keyData);
         }
+    }
+
+    private void RequestSitePermission(CoreWebView2PermissionRequestedEventArgs request)
+    {
+        request.SavesInProfile = false;
+        request.State = CoreWebView2PermissionState.Deny;
+        string resource = request.PermissionKind switch
+        {
+            CoreWebView2PermissionKind.Camera => "la cámara",
+            CoreWebView2PermissionKind.Microphone => "el micrófono",
+            CoreWebView2PermissionKind.Geolocation => "la ubicación",
+            _ => ""
+        };
+        if (privateBrowsing || resource.Length == 0 || !page.Visible || shieldPage is not { Scheme: "https" } current
+            || !Address.TryWebUri(request.Uri, out var address) || address.Scheme != "https"
+            || current.IdnHost != address.IdnHost || current.Port != address.Port) return;
+        var deferral = request.GetDeferral();
+        BeginInvoke(() =>
+        {
+            try
+            {
+                if (!IsDisposed && page.Visible && shieldPage == current &&
+                    MessageBox.Show(this, $"¿Permitir {resource} a {address.GetLeftPart(UriPartial.Authority)} esta vez?",
+                        "Permiso del sitio", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                        MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                    request.State = CoreWebView2PermissionState.Allow;
+            }
+            finally { deferral.Complete(); }
+        });
+    }
+
+    private void SaveDownload(CoreWebView2DownloadStartingEventArgs request)
+    {
+        var deferral = request.GetDeferral();
+        BeginInvoke(() =>
+        {
+            try
+            {
+                request.Handled = true;
+                using var dialog = new SaveFileDialog
+                {
+                    Title = privateBrowsing ? "Guardar archivo en el dispositivo" : "Guardar descarga",
+                    FileName = Path.GetFileName(request.ResultFilePath), OverwritePrompt = true
+                };
+                if (IsDisposed || dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    request.Cancel = true;
+                    return;
+                }
+                request.ResultFilePath = dialog.FileName;
+                var download = request.DownloadOperation;
+                download.StateChanged += (_, _) =>
+                {
+                    if (IsDisposed) return;
+                    status.Text = download.State switch
+                    {
+                        CoreWebView2DownloadState.Completed => "Archivo guardado.",
+                        CoreWebView2DownloadState.Interrupted => "La descarga se interrumpió.",
+                        _ => "Descargando…"
+                    };
+                };
+                status.Text = "Descargando…";
+            }
+            finally { deferral.Complete(); }
+        });
     }
 
     private void ConfigureSearch()

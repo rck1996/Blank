@@ -49,7 +49,7 @@ internal class TemporaryStorage : WidgetStorage {
  * Home and Studio share it, so a preview behaves exactly like the installed widget.
  */
 @SuppressLint("SetJavaScriptEnabled")
-internal class WidgetRuntime(context: Context, source: String, private val storage: WidgetStorage, private val network: Boolean, private val listener: Listener) {
+internal class WidgetRuntime(context: Context, source: String, private val storage: WidgetStorage, private val network: String, private val listener: Listener) {
     interface Listener {
         fun onReady(hasWidget: Boolean, name: String, interval: Int) {}
         fun onRender(value: Any)
@@ -58,6 +58,7 @@ internal class WidgetRuntime(context: Context, source: String, private val stora
     }
 
     private val main = Handler(Looper.getMainLooper())
+    private val requests = java.util.concurrent.Semaphore(2)
     private var view: WebView? = WebView(context)
     private var ready = false
     private val timeout = Runnable { if (view != null) listener.onError("Tiempo agotado") }
@@ -135,9 +136,13 @@ internal class WidgetRuntime(context: Context, source: String, private val stora
             else main.post { receive("error", "Resultado demasiado grande") }
         }
         @JavascriptInterface fun fetch(id: String, url: String) {
-            if (!network) return answer(id, false, "Sin permiso de red")
+            if (id.length > 30 || url.length > 4096) return
+            if (network.isEmpty()) return answer(id, false, "Sin permiso de red")
+            if (!requests.tryAcquire()) return answer(id, false, "Hay demasiadas solicitudes")
             Thread {
-                try { answer(id, true, GitHubApi.get(url, null)) } catch (e: Exception) { answer(id, false, e.message ?: "Error de red") }
+                try { answer(id, true, WidgetNetwork.get(url, network)) }
+                catch (e: Exception) { answer(id, false, e.message ?: "Error de red") }
+                finally { requests.release() }
             }.start()
         }
         private fun answer(id: String, ok: Boolean, body: String) {
@@ -191,6 +196,20 @@ internal class WidgetRuntime(context: Context, source: String, private val stora
     }
 }
 
+internal object WidgetNetwork {
+    private val publicPaths = mapOf("api.open-meteo.com" to "/v1/forecast", "en.wikipedia.org" to "/w/api.php")
+    val hosts = listOf("api.github.com") + publicPaths.keys
+
+    fun get(raw: String, allowed: String): String {
+        if (allowed == "api.github.com") return GitHubApi.get(raw, null)
+        val path = publicPaths[allowed] ?: throw IOException("Sin permiso de red")
+        val uri = URI(raw)
+        if (uri.scheme != "https" || uri.host != allowed || uri.port != -1 || uri.userInfo != null ||
+            uri.rawPath != path || uri.rawFragment != null) throw IOException("URL no autorizada")
+        return readPublicJson(uri, "application/json", null)
+    }
+}
+
 /** The only endpoint extensions and the native monitor may read: a repository's Actions runs. */
 internal object GitHubApi {
     private val path = Regex("/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs")
@@ -199,13 +218,18 @@ internal object GitHubApi {
     fun get(url: String, token: String?): String {
         val uri = URI(url)
         if (uri.scheme != "https" || uri.host != "api.github.com" || uri.port != -1 || uri.userInfo != null || !path.matches(uri.path)) throw IOException("URL no autorizada")
+        return readPublicJson(uri, "application/vnd.github+json", token)
+    }
+}
+
+private fun readPublicJson(uri: URI, accept: String, token: String?): String {
         val connection = uri.toURL().openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 8000
             connection.readTimeout = 8000
             connection.setRequestProperty("User-Agent", "blank-browser")
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.setRequestProperty("Accept", accept)
             token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
             if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
             return connection.inputStream.bufferedReader().use { reader ->
@@ -222,5 +246,4 @@ internal object GitHubApi {
         } finally {
             connection.disconnect()
         }
-    }
 }

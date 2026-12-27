@@ -97,6 +97,7 @@ private class PageClient(private val activity: BrowserActivity, private val tab:
     }
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+        if (tab === activity.current) activity.sitePermissions.cancel(notify = true)
         if (url != tab.failedUrl) tab.clearError()
         tab.url = url
         tab.host = Address.host(url)
@@ -167,6 +168,18 @@ private class PageClient(private val activity: BrowserActivity, private val tab:
 }
 
 private class PageChrome(private val activity: BrowserActivity, private val tab: Tab) : WebChromeClient() {
+    private var locationRequest: android.webkit.GeolocationPermissions.Callback? = null
+    override fun onPermissionRequest(request: android.webkit.PermissionRequest) = activity.sitePermissions.request(tab, request)
+    override fun onPermissionRequestCanceled(request: android.webkit.PermissionRequest) = activity.sitePermissions.cancel(request)
+    override fun onGeolocationPermissionsShowPrompt(origin: String, callback: android.webkit.GeolocationPermissions.Callback) {
+        locationRequest = callback
+        activity.sitePermissions.geolocation(tab, origin, callback)
+    }
+    override fun onGeolocationPermissionsHidePrompt() {
+        locationRequest?.let { activity.sitePermissions.cancel(it) }
+        locationRequest = null
+    }
+
     override fun onProgressChanged(view: WebView, newProgress: Int) {
         tab.progress = newProgress
         if (activity.current === tab) activity.refreshChrome()
@@ -231,6 +244,7 @@ private fun BrowserActivity.openExternal(url: String, tab: Tab) {
 }
 
 internal fun BrowserActivity.download(url: String, agent: String?, disposition: String?, mime: String?) {
+    if (url.startsWith("blob:") || url.startsWith("data:")) return downloadGenerated(url, disposition, mime)
     val source = Address.upgrade(url)
     if (!source.startsWith("https://")) return toast("Este tipo de descarga aún no es compatible")
     val name = URLUtil.guessFileName(source, disposition, mime)

@@ -217,7 +217,7 @@ internal fun BrowserActivity.privacy() {
         listOf(
             "Solo conexiones cifradas" to "Los enlaces http se abren como https",
             "Sin cookies de terceros" to "Los sitios no te siguen de uno a otro con ellas",
-            "Sin ubicación, cámara ni micrófono" to "blank. no pide esos permisos",
+            "Permisos por sitio" to "Cámara, micrófono y ubicación requieren tu permiso",
             "Sin ventanas emergentes" to "Solo se abren las que tocas"
         ).forEach { (name, detail) -> page.addView(listRow(R.drawable.ic_check, name, detail, run = null).apply { setPadding(0, dp(6), 0, dp(6)) }) }
         page.section("Tus datos")
@@ -245,7 +245,7 @@ internal fun BrowserActivity.extensions() {
     setScreen(Screen.EXTENSIONS, sectionPage("extensions", "Pequeñas piezas que hacen tuyo el navegador", ::closeSection) { page ->
         page.section("Instaladas", 24)
         val library = widgetLibrary()
-        library.keys().asSequence().toList().forEach { id ->
+        widgetOrder(library).forEach { id ->
             val entry = library.optJSONObject(id) ?: return@forEach
             val name = entry.optString("name", id)
             val online = entry.has("repo") && !entry.optBoolean("networkRevoked") || entry.optString("host").isNotEmpty()
@@ -352,6 +352,7 @@ internal fun BrowserActivity.settings() {
             }.apply { setPadding(0, 0, 0, 0); isSelected = id == themeMode })
         }
         page.section("Sistema")
+        page.addView(button("Copia de seguridad") { backupMenu() })
         page.addView(button("Usar blank. como navegador predeterminado") { requestDefault() })
         val version = packageManager.getPackageInfo(packageName, 0).versionName
         page.addView(label("blank. $version", 13f, palette.muted).apply { setPadding(0, dp(32), 0, 0) })

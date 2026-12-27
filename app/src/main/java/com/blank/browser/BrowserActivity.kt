@@ -33,6 +33,7 @@ private data class ClosedTab(val url: String, val title: String, val desktop: Bo
 class BrowserActivity : BlankActivity() {
     internal val bookmarks by lazy { LinkList(prefs, "bookmarks", 1000) }
     internal val history by lazy { LinkList(getSharedPreferences("blank_history", MODE_PRIVATE), "history", 500) }
+    internal val sitePermissions by lazy { SitePermissions(this) }
     internal val shortcuts by lazy { LinkList(prefs, "shortcuts", MAX_SHORTCUTS) }
     internal val shield by lazy { Shield(assets.open("blocklist.txt").bufferedReader().use { it.readLines() }.asSequence()) }
     internal val adSlotsScript by lazy { assets.open("ad-slots.js").bufferedReader().use { it.readText() } }
@@ -77,10 +78,12 @@ class BrowserActivity : BlankActivity() {
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     internal var fileCallback: ValueCallback<Array<android.net.Uri>>? = null
     internal var documentResult: ((Int, android.net.Uri?) -> Unit)? = null
+    internal var transferringGenerated = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         loadPalette()
         super.onCreate(savedInstanceState)
+        FilterUpdates.start(applicationContext)
         shieldOn = prefs.getBoolean("block", true)
         shieldExceptions = prefs.getStringSet("shield_off", emptySet()).orEmpty().map(Shield::normalizeHost).toSet()
         blockedTotal.set(prefs.getLong("blocked_total", 0))
@@ -410,6 +413,7 @@ class BrowserActivity : BlankActivity() {
 
     /** Swaps the visible screen. Every section goes through here so that leaving one always cleans up. */
     internal fun setScreen(next: Screen, view: View) {
+        if (next != Screen.PAGE || view.parent !== body) sitePermissions.cancel(notify = true)
         captureCurrent()
         if (screen == Screen.PAGE && next != Screen.PAGE) current?.view?.onPause()
         if (next != screen) returnToPage = when {
@@ -588,6 +592,11 @@ class BrowserActivity : BlankActivity() {
                 handler?.invoke(requestCode, data?.data?.takeIf { resultCode == RESULT_OK })
             }
         }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == SitePermissions.REQUEST) sitePermissions.onResult()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
