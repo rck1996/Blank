@@ -72,6 +72,7 @@ internal sealed record Session(List<SavedTab> Tabs, int Current)
 [JsonSerializable(typeof(ShieldPreferences))]
 [JsonSerializable(typeof(Session))]
 [JsonSerializable(typeof(List<SavedDownload>))]
+[JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(List<string>))]
 internal sealed partial class ProfileJson : JsonSerializerContext;

@@ -15,14 +15,14 @@ public partial class MainWindow
     private readonly TextBox homeAddress = new() { Tag = "Busca o escribe una dirección", FontSize = 16 };
     private readonly WrapPanel shortcutTiles = new() { HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Border protectionCard = Ui.Card(new Grid(), 0);
-    private StackPanel homeColumn = null!;
+    private StackPanel homeColumn = null!, homeContent = null!;
     private UIElement? screen;
 
     // Home
 
     private void BuildHome()
     {
-        homeColumn = new StackPanel { MaxWidth = 620, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(32, 24, 32, 64) };
+        homeColumn = new StackPanel { MaxWidth = 620 };
         var mark = Ui.Wordmark(privateBrowsing ? 34 : 76);
         mark.HorizontalAlignment = privateBrowsing ? HorizontalAlignment.Left : HorizontalAlignment.Center;
         homeColumn.Children.Add(mark);
@@ -59,7 +59,13 @@ public partial class MainWindow
             RefreshBlocked();
         }
 
-        var space = new Grid { Children = { homeColumn } };
+        homeContent = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(32, 24, 32, 64), Children = { homeColumn } };
+        if (!privateBrowsing)
+        {
+            BuildWidgets();
+            homeContent.Children.Add(widgetArea);
+        }
+        var space = new Grid { Children = { homeContent } };
         var viewer = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = space, Focusable = false };
         viewer.SizeChanged += (_, _) => space.MinHeight = viewer.ActualHeight;
         Home.Children.Add(viewer);
@@ -68,7 +74,7 @@ public partial class MainWindow
     private void ShowHomeContent()
     {
         RefreshBlocked();
-        homeColumn.Appear();
+        homeContent.Appear();
         homeAddress.Focus();
     }
 

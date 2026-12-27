@@ -20,8 +20,13 @@ public partial class App : Application
         if (Environments.TryGetValue(privateBrowsing, out var engine) && !engine.IsFaulted) return engine;
         return Environments[privateBrowsing] = CoreWebView2Environment.CreateAsync(
             userDataFolder: Path.Combine(ProfileFolder, privateBrowsing ? "PrivateWebView2" : "WebView2"),
-            // The thin scroll bar of Windows 11, which only shows while it is needed.
-            options: new CoreWebView2EnvironmentOptions { ScrollBarStyle = CoreWebView2ScrollbarStyle.FluentOverlay });
+            options: new CoreWebView2EnvironmentOptions
+            {
+                // The thin scroll bar of Windows 11, which only shows while it is needed.
+                ScrollBarStyle = CoreWebView2ScrollbarStyle.FluentOverlay,
+                // Sites embedded in a page get no cookies. WebView2 has no setting for it, but its engine does.
+                AdditionalBrowserArguments = "--test-third-party-cookie-phaseout"
+            });
     }
 
     private Instance? instance;

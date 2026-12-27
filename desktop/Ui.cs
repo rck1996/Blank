@@ -51,6 +51,7 @@ internal sealed class Ring : FrameworkElement
     internal static readonly DependencyProperty TrackProperty = DependencyProperty.Register(nameof(Track), typeof(Brush), typeof(Ring));
     internal static readonly DependencyProperty FillProperty = DependencyProperty.Register(nameof(Fill), typeof(Brush), typeof(Ring));
 
+    internal double Thickness { get; init; } = 2;
     public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
     public Brush? Track { get => (Brush?)GetValue(TrackProperty); set => SetValue(TrackProperty, value); }
     public Brush? Fill { get => (Brush?)GetValue(FillProperty); set => SetValue(FillProperty, value); }
@@ -64,12 +65,12 @@ internal sealed class Ring : FrameworkElement
     protected override void OnRender(DrawingContext drawing)
     {
         if (Value < 0) return;
-        const double thickness = 2;
-        double radius = (Math.Min(ActualWidth, ActualHeight) - thickness) / 2;
+        double radius = (Math.Min(ActualWidth, ActualHeight) - Thickness) / 2;
         var center = new Point(ActualWidth / 2, ActualHeight / 2);
-        drawing.DrawEllipse(null, new Pen(Track, thickness), center, radius, radius);
-        var pen = new Pen(Fill, thickness) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        drawing.DrawEllipse(null, new Pen(Track, Thickness), center, radius, radius);
+        var pen = new Pen(Fill, Thickness) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         if (Value >= 1) { drawing.DrawEllipse(null, pen, center, radius, radius); return; }
+        if (Value == 0) return;
         double angle = Value * 2 * Math.PI;
         var arc = new StreamGeometry();
         using (var path = arc.Open())

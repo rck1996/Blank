@@ -30,6 +30,8 @@
     <EmbeddedResource Include="../app/src/main/assets/cosmetics.txt" LogicalName="Blank.Cosmetics" />
     <EmbeddedResource Include="../app/src/main/assets/hide.js" LogicalName="Blank.Hide" />
     <EmbeddedResource Include="../app/src/main/assets/youtube.js" LogicalName="Blank.YouTube" />
+    <EmbeddedResource Include="../app/src/main/assets/widgets/*" LogicalName="Blank.Widgets.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/widgets.js" LogicalName="Blank.Widgets.host.js" />
   </ItemGroup>
   <Target Name="RemoveWebView2WinFormsReference" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>

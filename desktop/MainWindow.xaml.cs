@@ -53,6 +53,8 @@ public partial class MainWindow : Window
         Theme.Apply(Resources, dark);
         shield = new AdShield(profile, privateBrowsing);
         downloads = new DownloadList(privateBrowsing ? null : Path.Combine(profile, "downloads.json"));
+        widgets = new WidgetStore(Path.Combine(profile, "widgets.json"));
+        widgetRuntime = new WidgetRuntime(() => App.Engine(privateBrowsing: false));
         library = new BrowserLibrary(Path.Combine(profile, "library.json"));
         LoadProfile();
 
@@ -153,6 +155,7 @@ public partial class MainWindow : Window
             _ = EngineFor(current);
         }
         upkeep.Start();
+        WakeWidgets();
         sessionTimer.Tick += (_, _) => { sessionTimer.Stop(); SaveSession(); };
         if (shortcutsLoadFailed) Toast("No se pudieron leer los accesos directos guardados.");
     }
@@ -163,6 +166,8 @@ public partial class MainWindow : Window
         try { library.Load(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { libraryLoadFailed = true; }
         downloads.Load();
+        try { widgets.Load(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
         try { shortcuts = Shortcut.Load(ShortcutsPath); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { shortcutsLoadFailed = true; }
         try
@@ -221,6 +226,8 @@ public partial class MainWindow : Window
         SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
         upkeep.Stop();
         progressTimer.Stop();
+        widgetClock.Stop();
+        widgetRuntime.Stop();
         foreach (var tab in tabs.ToArray()) Discard(tab);
         ((App)Application.Current).WindowClosed(this);
     }

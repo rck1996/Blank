@@ -80,6 +80,32 @@ internal sealed class Sheet : Window
         return input;
     }
 
+    /// <summary>Adds a set of choices, of which one is selected. Returns how to read it.</summary>
+    internal Func<string> AddChoice(string label, string[] options, string value)
+    {
+        var name = Ui.Text(label, 13, "Muted", 500);
+        name.Margin = new Thickness(0, 16, 0, 6);
+        var choices = new WrapPanel();
+        string chosen = value;
+        void Draw()
+        {
+            choices.Children.Clear();
+            foreach (string option in options)
+            {
+                var button = Ui.Button(option, () => { chosen = option; Draw(); }, primary: option == chosen);
+                button.MinWidth = 0;
+                button.Height = 34;
+                button.Padding = new Thickness(13, 0, 13, 0);
+                button.Margin = new Thickness(0, 0, 6, 6);
+                choices.Children.Add(button);
+            }
+        }
+        Draw();
+        body.Children.Add(name);
+        body.Children.Add(choices);
+        return () => chosen;
+    }
+
     /// <summary>Adds a button. When <paramref name="accept"/> returns a message, the sheet shows it and stays open.</summary>
     internal Sheet Action(string label, Func<string?>? accept = null, bool primary = false)
     {

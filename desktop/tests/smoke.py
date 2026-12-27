@@ -13,6 +13,8 @@ from pywinauto import Desktop, keyboard, mouse
 exe, shots = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2])
 scale = float(sys.argv[3]) if len(sys.argv) > 3 else 1
 shots.mkdir(parents=True, exist_ok=True)
+# Each run needs a name of its own, because Windows renames a download that is already there.
+file = f"archivo-{int(scale * 100)}.bin"
 pages = pathlib.Path(__file__).parent / "pages"
 
 
@@ -21,12 +23,12 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path != "/archivo.bin":
+        if self.path != f"/{file}":
             return super().do_GET()
         # Slow enough to see the progress.
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Disposition", 'attachment; filename="archivo.bin"')
+        self.send_header("Content-Disposition", 'attachment; filename="' + file + '"')
         self.send_header("Content-Length", str(40 * 50_000))
         self.end_headers()
         for _ in range(40):
@@ -186,17 +188,17 @@ wait("third-party cookies are blocked", lambda: titled("Cookies bloqueadas"))
 wait("the empty ad slot is hidden", lambda: titled("hueco oculto"), 3)
 keys("^lhttp://example.com{ENTER}")
 wait("an http address opens", lambda: titled("Example Domain"))
-wait("over https", lambda: control("Dirección o búsqueda", "Edit").get_value() == "example.com", 3)
+wait("over https", lambda: control("example.com", "Edit"), 3)
 
-keys("^l" + site + "archivo.bin{ENTER}")
+keys("^l" + site + file + "{ENTER}")
 wait("the downloads button appears", lambda: control("Descargas", "Button"))
 wait("the page stays", lambda: titled("Example Domain"), 5)
 click("Descargas")
-wait("progress shows", lambda: control("Cancelar archivo.bin", "Button"), 3)
+wait("progress shows", lambda: control(f"Cancelar {file}", "Button"), 3)
 shot("12-download")
-wait("the download ends", lambda: control("Quitar archivo.bin de la lista", "Button"), 15)
+wait("the download ends", lambda: control(f"Quitar {file} de la lista", "Button"), 15)
 keys("{ESC}^j")
-wait("the list has the file", lambda: control("archivo.bin", "Button"), 5)
+wait("the list has the file", lambda: control(file, "Button"), 5)
 shot("12-downloads")
 keys("{ESC}")
 

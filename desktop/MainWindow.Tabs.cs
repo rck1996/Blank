@@ -255,7 +255,7 @@ public partial class MainWindow
             else await view.EnsureCoreWebView2Async(environment);
             if (tab.Closed) return null;
             Connect(tab, view.CoreWebView2);
-            await PreparePrivacy(tab, view.CoreWebView2);
+            await UpdateVideoScript(tab, view.CoreWebView2);
             if (tab.Closed) return null;
             ApplyTheme(tab);
             view.ZoomFactor = PageZoom;
@@ -350,7 +350,11 @@ public partial class MainWindow
             }
             tab.Upgraded = null;
             // A link that turned out to be a download leaves the page as it was.
-            if (!e.IsSuccess && Address.TryWebUri(core.Source, out var stayed) && stayed != tab.Address) tab.Address = tab.Loaded = stayed;
+            if (!e.IsSuccess && Address.TryWebUri(core.Source, out var stayed) && stayed != tab.Address)
+            {
+                tab.Address = tab.Loaded = stayed;
+                tab.Title = core.DocumentTitle;
+            }
             if (e.IsSuccess) KeepHidingAds(tab, core);
             if (e.IsSuccess && Address.TryWebUri(core.Source, out var source))
             {
@@ -512,22 +516,7 @@ public partial class MainWindow
     private static bool IsConnectionFailure(CoreWebView2WebErrorStatus error) => error is not (CoreWebView2WebErrorStatus.HostNameNotResolved
         or CoreWebView2WebErrorStatus.Disconnected or CoreWebView2WebErrorStatus.OperationCanceled);
 
-    /// <summary>What has to be in place before the first page: no cookies for third parties, and the YouTube script.</summary>
-    private async Task PreparePrivacy(Tab tab, CoreWebView2 core)
-    {
-        try
-        {
-            await core.CallDevToolsProtocolMethodAsync("Network.enable", "{}");
-            await core.CallDevToolsProtocolMethodAsync("Network.setCookieControls",
-                """{"enableThirdPartyCookieRestriction":true,"disableThirdPartyCookieMetadata":true,"disableThirdPartyCookieHeuristics":true}""");
-        }
-        catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException)
-        {
-            // An older engine without this control. Known trackers are blocked anyway.
-        }
-        await UpdateVideoScript(tab, core);
-    }
-
+    /// <summary>Runs before the first page, and again when protection changes.</summary>
     private async Task UpdateVideoScript(Tab tab, CoreWebView2 core)
     {
         if (tab.VideoScript is { } old) core.RemoveScriptToExecuteOnDocumentCreated(old);
