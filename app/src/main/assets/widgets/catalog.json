@@ -1,0 +1,248 @@
+{
+ "version": 3,
+ "widgets": [
+  {
+   "id": "weather",
+   "name": "Clima",
+   "detail": "Ahora, las próximas horas y la semana",
+   "icon": "cloud-sun",
+   "size": "medium",
+   "interval": 900,
+   "host": "api.open-meteo.com",
+   "preview": {
+    "components": [
+     {
+      "type": "row",
+      "items": [
+       {
+        "type": "value",
+        "text": "21°",
+        "caption": "Santiago"
+       },
+       {
+        "type": "icon",
+        "name": "cloud-sun",
+        "size": "large"
+       }
+      ]
+     },
+     {
+      "type": "caption",
+      "text": "Algo nublado · máx. 28°, mín. 13°"
+     },
+     {
+      "type": "chart",
+      "style": "line",
+      "text": "Próximas 12 horas",
+      "unit": "°",
+      "values": [
+       21,
+       23,
+       25,
+       27,
+       28,
+       28,
+       26,
+       23,
+       20,
+       18,
+       17,
+       16,
+       15
+      ],
+      "labels": [
+       "12 h",
+       "13 h",
+       "14 h",
+       "15 h",
+       "16 h",
+       "17 h",
+       "18 h",
+       "19 h",
+       "20 h",
+       "21 h",
+       "22 h",
+       "23 h",
+       "00 h"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "tasks",
+   "name": "Tareas",
+   "detail": "Una lista corta para hoy",
+   "icon": "check",
+   "size": "medium",
+   "interval": 0,
+   "host": "",
+   "preview": {
+    "components": [
+     {
+      "type": "progress",
+      "text": "1 de 3 hechas",
+      "value": 33
+     },
+     {
+      "type": "checklist",
+      "id": "done",
+      "items": [
+       {
+        "id": "1",
+        "text": "Comprar pan",
+        "done": true
+       },
+       {
+        "id": "2",
+        "text": "Llamar a Ana",
+        "done": false
+       },
+       {
+        "id": "3",
+        "text": "Enviar el informe",
+        "done": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "focus",
+   "name": "Enfoque",
+   "detail": "Temporizador de trabajo y pausa",
+   "icon": "timer",
+   "size": "small",
+   "interval": 1,
+   "host": "",
+   "preview": {
+    "components": [
+     {
+      "type": "ring",
+      "value": 38,
+      "text": "15:24",
+      "caption": "enfoque"
+     },
+     {
+      "type": "row",
+      "items": [
+       {
+        "type": "button",
+        "text": "Pausar",
+        "id": "toggle"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "clock",
+   "name": "Reloj",
+   "detail": "La hora y la fecha, aquí o en otra ciudad",
+   "icon": "clock",
+   "size": "small",
+   "interval": 1,
+   "host": "",
+   "preview": {
+    "components": [
+     {
+      "type": "value",
+      "text": "18:42"
+     },
+     {
+      "type": "caption",
+      "text": "domingo, 27 de diciembre"
+     }
+    ]
+   }
+  },
+  {
+   "id": "progress",
+   "name": "Progreso",
+   "detail": "Cuánto queda del día, la semana, el mes o el año",
+   "icon": "activity",
+   "size": "small",
+   "interval": 60,
+   "host": "",
+   "preview": {
+    "components": [
+     {
+      "type": "ring",
+      "value": 78,
+      "text": "78 %",
+      "caption": "del día",
+      "detail": "Quedan 5 h"
+     }
+    ]
+   }
+  },
+  {
+   "id": "countdown",
+   "name": "Cuenta atrás",
+   "detail": "Los días que faltan para una fecha",
+   "icon": "star",
+   "size": "small",
+   "interval": 60,
+   "host": "",
+   "preview": {
+    "components": [
+     {
+      "type": "value",
+      "text": "42",
+      "unit": "días"
+     },
+     {
+      "type": "caption",
+      "text": "para el viaje al sur"
+     }
+    ]
+   }
+  },
+  {
+   "id": "counter",
+   "name": "Contador",
+   "detail": "Suma, resta y recuerda",
+   "icon": "plus",
+   "size": "small",
+   "interval": 0,
+   "host": "",
+   "preview": {
+    "components": [
+     {
+      "type": "value",
+      "text": "12",
+      "caption": "vasos de agua"
+     },
+     {
+      "type": "row",
+      "items": [
+       {
+        "type": "button",
+        "text": "−",
+        "id": "minus"
+       },
+       {
+        "type": "button",
+        "text": "+",
+        "id": "plus",
+        "primary": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "github-js",
+   "name": "GitHub Actions con JavaScript",
+   "detail": "Ejemplo de blank.fetch",
+   "icon": "code",
+   "size": "medium",
+   "interval": 60,
+   "host": "api.github.com",
+   "hidden": true
+  }
+ ]
+}
