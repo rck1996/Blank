@@ -19,3 +19,5 @@ youtube.com##ad-slot-renderer
 youtube.com##.ytp-ad-overlay-container
 youtube.com###player-ads
 youtube.com###masthead-ad
+! Chilean and Spanish-language sites that EasyList does not cover.
+emol.com##aside.cont_publicidad_header
