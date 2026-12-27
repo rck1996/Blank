@@ -116,7 +116,7 @@ The profile stays in `%LOCALAPPDATA%\Blank`. Set `BLANK_PROFILE` to another fold
 
 ## Development
 
-The main branch is `main`. Every push builds the apps that it changes.
+The main branch is `main`. Every push builds the Android app, and the Windows app too when its files or the shared ones change.
 
 | Folder | Contents |
 | --- | --- |
