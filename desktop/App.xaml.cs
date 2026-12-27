@@ -1,4 +1,5 @@
 using Microsoft.Web.WebView2.Core;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 
@@ -24,6 +25,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // The interface is in Spanish, so its dates and numbers are too, also when Windows is in another language.
+        if (CultureInfo.CurrentCulture.TwoLetterISOLanguageName != "es")
+            CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("es");
         Uri? first = e.Args.Length > 0 ? Address.Destination(e.Args[0]) : null;
         new MainWindow(privateBrowsing: false, first).Show();
     }
