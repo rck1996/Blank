@@ -6,20 +6,26 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.text.SpannableString
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.webkit.WebChromeClient
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -64,6 +70,74 @@ abstract class BlankActivity : Activity() {
         }
         palette = Palette(dark)
         setTheme(if (dark) R.style.Blank_Dark else R.style.Blank_Light)
+    }
+
+    /** Draws behind the system bars and keeps [root] clear of them. [changed] tells whether the keyboard is open. */
+    @Suppress("DEPRECATION")
+    internal fun edgeToEdge(root: View, changed: (Boolean) -> Unit) {
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val edges = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
+                changed(insets.isVisible(WindowInsets.Type.ime()))
+            } else {
+                view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                changed(insets.systemWindowInsetBottom > insets.stableInsetBottom)
+            }
+            insets
+        }
+        window.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(palette.background))
+            statusBarColor = Color.TRANSPARENT
+            navigationBarColor = Color.TRANSPARENT
+            isNavigationBarContrastEnforced = false
+            if (Build.VERSION.SDK_INT >= 30) {
+                setDecorFitsSystemWindows(false)
+                val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                insetsController?.setSystemBarsAppearance(if (palette.dark) 0 else light, light)
+            } else {
+                decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    if (palette.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            }
+        }
+        root.requestApplyInsets()
+    }
+
+    /** The page's fullscreen video, if there is one. */
+    internal var fullscreen: View? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+
+    internal fun enterFullscreen(view: View, callback: WebChromeClient.CustomViewCallback) {
+        if (fullscreen != null) return callback.onCustomViewHidden()
+        fullscreen = view
+        fullscreenCallback = callback
+        view.setBackgroundColor(Color.BLACK)
+        (window.decorView as FrameLayout).addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        systemBars(false)
+    }
+
+    internal fun exitFullscreen() {
+        val view = fullscreen ?: return
+        fullscreen = null
+        (window.decorView as FrameLayout).removeView(view)
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        systemBars(true)
+        fullscreenCallback?.onCustomViewHidden()
+        fullscreenCallback = null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun systemBars(visible: Boolean) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.insetsController?.apply {
+                systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (visible) show(WindowInsets.Type.systemBars()) else hide(WindowInsets.Type.systemBars())
+            }
+        } else {
+            val hidden = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            window.decorView.apply { systemUiVisibility = if (visible) systemUiVisibility and hidden.inv() else systemUiVisibility or hidden }
+        }
     }
 
     internal fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()

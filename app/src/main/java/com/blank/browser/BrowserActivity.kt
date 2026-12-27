@@ -4,7 +4,6 @@ import android.app.SearchManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
@@ -12,8 +11,6 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -36,9 +33,10 @@ class BrowserActivity : BlankActivity() {
     internal val sitePermissions by lazy { SitePermissions(this) }
     internal val shortcuts by lazy { LinkList(prefs, "shortcuts", MAX_SHORTCUTS) }
     internal val shield by lazy { Shield(assets.open("blocklist.txt").bufferedReader().use { it.readLines() }.asSequence()) }
-    internal val adSlotsScript by lazy { assets.open("ad-slots.js").bufferedReader().use { it.readText() } }
     @Volatile internal var shieldOn = true
     @Volatile internal var shieldExceptions: Set<String> = emptySet()
+    /** Call after changing [shieldOn] or [shieldExceptions]. */
+    internal fun shieldChanged() = tabs.forEach { it.cleaner?.protectVideo(shieldOn, shieldExceptions) }
     internal val blockedTotal = AtomicLong()
     internal fun protects(host: String): Boolean = shieldOn && Shield.normalizeHost(host) !in shieldExceptions
     internal val selectedEngineId get() = prefs.getString("engine", null)
@@ -74,8 +72,6 @@ class BrowserActivity : BlankActivity() {
     private var syncing = false
     private var keyboard = false
 
-    internal var fullscreen: View? = null
-    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     internal var fileCallback: ValueCallback<Array<android.net.Uri>>? = null
     internal var documentResult: ((Int, android.net.Uri?) -> Unit)? = null
     internal var transferringGenerated = false
@@ -118,38 +114,9 @@ class BrowserActivity : BlankActivity() {
         root.addView(body, LinearLayout.LayoutParams(MATCH, 0, 1f))
         root.addView(chrome, LinearLayout.LayoutParams(MATCH, WRAP))
         buildChrome()
-        root.setOnApplyWindowInsetsListener { view, insets -> applyInsets(view, insets); insets }
         setContentView(root)
-        window.apply {
-            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(palette.background))
-            statusBarColor = Color.TRANSPARENT
-            navigationBarColor = Color.TRANSPARENT
-            isNavigationBarContrastEnforced = false
-            if (Build.VERSION.SDK_INT >= 30) {
-                setDecorFitsSystemWindows(false)
-                val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                insetsController?.setSystemBarsAppearance(if (palette.dark) 0 else light, light)
-            } else {
-                @Suppress("DEPRECATION")
-                decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                    if (palette.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            }
-        }
-        root.requestApplyInsets()
-    }
-
-    @Suppress("DEPRECATION")
-    private fun applyInsets(view: View, insets: WindowInsets) {
-        if (Build.VERSION.SDK_INT >= 30) {
-            val edges = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-            view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
-            keyboard = insets.isVisible(WindowInsets.Type.ime())
-        } else {
-            view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            keyboard = insets.systemWindowInsetBottom > insets.stableInsetBottom
-        }
         // Layout may be in progress here, so visibility changes wait for the next frame.
-        view.post { refreshChrome() }
+        edgeToEdge(root) { typing -> keyboard = typing; root.post { refreshChrome() } }
     }
 
     private fun buildChrome() {
@@ -480,41 +447,6 @@ class BrowserActivity : BlankActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = goBack()
-
-    // Fullscreen video
-
-    internal fun enterFullscreen(view: View, callback: WebChromeClient.CustomViewCallback) {
-        if (fullscreen != null) return callback.onCustomViewHidden()
-        fullscreen = view
-        fullscreenCallback = callback
-        view.setBackgroundColor(Color.BLACK)
-        (window.decorView as FrameLayout).addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        systemBars(false)
-    }
-
-    internal fun exitFullscreen() {
-        val view = fullscreen ?: return
-        fullscreen = null
-        (window.decorView as FrameLayout).removeView(view)
-        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        systemBars(true)
-        fullscreenCallback?.onCustomViewHidden()
-        fullscreenCallback = null
-    }
-
-    @Suppress("DEPRECATION")
-    private fun systemBars(visible: Boolean) {
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.insetsController?.apply {
-                systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                if (visible) show(WindowInsets.Type.systemBars()) else hide(WindowInsets.Type.systemBars())
-            }
-        } else {
-            val hidden = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-            window.decorView.apply { systemUiVisibility = if (visible) systemUiVisibility and hidden.inv() else systemUiVisibility or hidden }
-        }
-    }
 
     // State
 

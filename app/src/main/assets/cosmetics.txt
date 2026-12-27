@@ -1,0 +1,21 @@
+! Used until EasyList is downloaded for the first time, and together with it afterwards.
+##ins.adsbygoogle
+##.google-auto-placed
+##iframe[id^="google_ads_iframe_"]
+##iframe[src^="https://www.google.com/pagead/"]
+##div[id^="div-gpt-ad"]
+##div[id^="taboola-"]
+##.OUTBRAIN
+youtube.com##ytd-ad-slot-renderer
+youtube.com##ytd-display-ad-renderer
+youtube.com##ytd-promoted-sparkles-web-renderer
+youtube.com##ytd-in-feed-ad-layout-renderer
+youtube.com##ytd-player-legacy-desktop-watch-ads-renderer
+youtube.com##ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]
+youtube.com##ytm-promoted-sparkles-web-renderer
+youtube.com##ytm-promoted-video-renderer
+youtube.com##ytm-companion-ad-renderer
+youtube.com##ad-slot-renderer
+youtube.com##.ytp-ad-overlay-container
+youtube.com###player-ads
+youtube.com###masthead-ad

@@ -66,6 +66,7 @@ internal fun BrowserActivity.siteSheet() {
             panel.addView(switchRow("Protección en este sitio", "Desactívala si la página no funciona bien", host !in shieldExceptions) { on ->
                 shieldExceptions = if (on) shieldExceptions - host else shieldExceptions + host
                 prefs.edit().putStringSet("shield_off", shieldExceptions).apply()
+                shieldChanged()
                 refreshChrome()
                 tab.reload()
             }.apply { setPadding(dp(8), 0, dp(8), 0) })

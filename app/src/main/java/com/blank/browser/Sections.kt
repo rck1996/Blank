@@ -197,16 +197,19 @@ internal fun BrowserActivity.privacy() {
             addView(label(blockedTotal.get().toString(), 48f, weight = 600).apply { includeFontPadding = false })
             addView(label("anuncios y rastreadores bloqueados", 14f, palette.muted).apply { setPadding(0, dp(4), 0, 0) })
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(24); bottomMargin = dp(12) })
-        page.addView(switchRow("Protección", "Bloquea dominios y rutas conocidas de anuncios y rastreo", shieldOn) { on ->
+        page.addView(switchRow("Protección", "Bloquea anuncios y rastreo, y quita los huecos que dejan", shieldOn) { on ->
             shieldOn = on
             prefs.edit().putBoolean("block", on).apply()
+            shieldChanged()
         })
+        page.addView(listRow(R.drawable.ic_rotate_cw, "Listas públicas", filterStatus(), run = null).apply { setPadding(0, dp(6), 0, dp(6)) })
         if (shieldExceptions.isNotEmpty()) {
             page.section("Sitios sin protección")
             shieldExceptions.sorted().forEach { host ->
                 val remove = iconButton(R.drawable.ic_x, "Volver a proteger $host", palette.muted) {
                     shieldExceptions = shieldExceptions - host
                     prefs.edit().putStringSet("shield_off", shieldExceptions).apply()
+                    shieldChanged()
                     privacy()
                 }
                 remove.layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
@@ -237,6 +240,13 @@ internal fun BrowserActivity.privacy() {
             }
         })
     })
+}
+
+private fun filterStatus(): String {
+    val dates = listOf("Anuncios" to FilterUpdates.domainsUpdatedAt, "EasyList" to FilterUpdates.hidingUpdatedAt)
+    if (dates.all { it.second == 0L }) return "Se usan las incluidas hasta poder descargarlas"
+    val format = java.text.SimpleDateFormat("d MMM", java.util.Locale.forLanguageTag("es"))
+    return dates.joinToString(" · ") { (name, time) -> if (time == 0L) "$name pendiente" else "$name ${format.format(time)}" }
 }
 
 // blank.extensions

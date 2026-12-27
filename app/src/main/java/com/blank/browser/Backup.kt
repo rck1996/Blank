@@ -99,6 +99,7 @@ private fun BrowserActivity.importBackup() {
             bookmarks.reload()
             shortcuts.reload()
             shieldOn = prefs.getBoolean("block", true)
+            shieldChanged()
             applyTheme()
             toast("Copia restaurada")
         }

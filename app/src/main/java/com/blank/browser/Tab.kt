@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** One tab. Its WebView is only created when the tab is first opened, so restored tabs cost nothing. */
 internal class Tab(var url: String? = null, var title: String = "") {
     var view: WebView? = null
+    @Volatile var cleaner: PageCleaner? = null
     var preview: Bitmap? = null
     var progress = 100
     var desktop = false
@@ -49,6 +50,8 @@ internal class Tab(var url: String? = null, var title: String = "") {
     }
 
     fun destroy() {
+        cleaner?.close()
+        cleaner = null
         view?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
         view = null
         preview = null
