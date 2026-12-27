@@ -1,0 +1,8 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Prueba</title>
+<style>body{font:16px sans-serif;margin:40px;max-width:560px}a{display:block;padding:60px;background:#eee;border-radius:16px;text-align:center}</style>
+<h1>Página de prueba</h1><a id="open" href="opened.html" target="_blank" rel="opener">Abrir en otra pestaña</a>
+<p id="ad">…</p>
+<script>
+fetch('https://ad.doubleclick.net/test.js').then(r => r.status, () => 'error')
+  .then(status => { document.getElementById('ad').textContent = 'anuncio: ' + status; document.title = 'Prueba ' + status; });
+</script></html>

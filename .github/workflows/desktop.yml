@@ -1,0 +1,29 @@
+name: Windows desktop
+on:
+  push:
+    paths: ['desktop/**', 'app/src/main/assets/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet publish desktop -c Release -r win-x64 --self-contained -o blank
+      # Uses the app as a person would, with real pages, and keeps a screenshot of every step.
+      - name: Try the app
+        run: |
+          Set-DisplayResolution -Width 1600 -Height 900 -Force
+          pip install --quiet pywinauto pillow
+          python desktop/tests/smoke.py blank/Blank.Desktop.exe shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blank-windows-shots
+          path: shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blank-windows-alpha
+          path: blank

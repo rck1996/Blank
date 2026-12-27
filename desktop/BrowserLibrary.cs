@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text.Json;
 
 namespace Blank.Desktop;
@@ -13,14 +14,15 @@ internal sealed record LibraryData(LibraryEntry[] Favorites, LibraryEntry[] Hist
 internal sealed class BrowserLibrary(string path)
 {
     internal const int HistoryLimit = 250;
-    private LibraryData data = new([], []);
+    private readonly Lock writing = new();
+    private volatile LibraryData data = new([], []);
 
     internal IReadOnlyList<LibraryEntry> Entries(bool history) => history ? data.History : data.Favorites;
 
     internal void Load()
     {
         if (!File.Exists(path)) return;
-        var saved = JsonSerializer.Deserialize<LibraryData>(File.ReadAllText(path)) ?? new LibraryData([], []);
+        var saved = JsonSerializer.Deserialize(File.ReadAllText(path), ProfileJson.Default.LibraryData) ?? new LibraryData([], []);
         data = new LibraryData(ValidEntries(saved.Favorites), ValidEntries(saved.History).Take(HistoryLimit).ToArray());
     }
 
@@ -36,11 +38,19 @@ internal sealed class BrowserLibrary(string path)
             Save(data with { Favorites = [entry, .. data.Favorites] });
     }
 
-    internal void Visit(LibraryEntry entry)
+    /// <summary>Records the page at once and writes the file in the background, so loading a page never waits for the disk.</summary>
+    internal Task Visit(LibraryEntry entry)
     {
         var previous = data.History.Where(item => item.Url != entry.Url).Take(HistoryLimit - 1);
-        Save(data with { History = [entry, .. previous] });
+        data = data with { History = [entry, .. previous] };
+        return Task.Run(Write);
     }
+
+    /// <summary>Pages whose title or address contains the text. Favorites come first.</summary>
+    internal IEnumerable<LibraryEntry> Matches(string text) => data.Favorites.Concat(data.History)
+        .Where(item => item.Title.Contains(text, StringComparison.CurrentCultureIgnoreCase)
+            || item.Url.Contains(text, StringComparison.OrdinalIgnoreCase))
+        .DistinctBy(item => item.Url);
 
     internal void Remove(LibraryEntry entry, bool history)
     {
@@ -52,7 +62,19 @@ internal sealed class BrowserLibrary(string path)
 
     private void Save(LibraryData updated)
     {
-        ProfileFiles.SaveJson(path, updated);
+        var previous = data;
         data = updated;
+        try { Write(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            data = previous;
+            throw;
+        }
+    }
+
+    private void Write()
+    {
+        // The lock covers reading the data too, so an older state can never replace a newer one.
+        lock (writing) ProfileFiles.SaveText(path, JsonSerializer.Serialize(data, ProfileJson.Default.LibraryData));
     }
 }

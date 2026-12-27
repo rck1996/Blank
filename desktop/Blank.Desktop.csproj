@@ -2,20 +2,35 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>Blank.Desktop</RootNamespace>
     <AssemblyName>Blank.Desktop</AssemblyName>
+    <Version>0.2.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ApplicationIcon>Resources/blank.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+  <!-- Published builds are compiled ahead of time, so the window opens without waiting for the JIT. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
-    <EmbeddedResource Include="wordmark.png" LogicalName="Blank.Wordmark" />
+    <Resource Include="Resources/blank.ico" />
+    <Resource Include="../app/src/main/res/font/figtree_*.ttf" LinkBase="fonts" />
     <EmbeddedResource Include="../app/src/main/assets/blocklist.txt" LogicalName="Blank.Blocklist" />
     <EmbeddedResource Include="../app/src/main/assets/ad-slots.js" LogicalName="Blank.AdSlots" />
   </ItemGroup>
-  <Target Name="RemoveWebView2WpfReference" BeforeTargets="ResolveAssemblyReferences">
+  <Target Name="RemoveWebView2WinFormsReference" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>
-      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.WinForms'" />
     </ItemGroup>
   </Target>
 </Project>

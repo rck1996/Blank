@@ -1,6 +1,7 @@
-using System.Text.Json;
-using System.Text.RegularExpressions;
+using System.IO;
 using System.Net;
+using System.Net.Http;
+using System.Text.Json;
 
 namespace Blank.Desktop;
 
@@ -10,18 +11,46 @@ internal sealed class AdShield
 {
     private readonly string settings;
     private readonly string filterCache;
-    private readonly HashSet<string> domains = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, List<string>> paths = new(StringComparer.Ordinal);
+    private readonly Task<BundledRules> bundled = Task.Run(BundledRules.Load);
     private ShieldPreferences preferences = new(true, []);
     private HashSet<string> onlineDomains = [];
     private const string FilterSource = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/light-onlydomains.txt";
     private const int MaxFilterSize = 5 * 1024 * 1024;
-    private static readonly Regex Domain = new(@"^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$", RegexOptions.NonBacktracking);
     private static readonly HttpClient Filters = new(new HttpClientHandler { AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All })
         { Timeout = TimeSpan.FromSeconds(20) };
-    internal string CosmeticScript { get; }
+
+    private sealed record BundledRules(HashSet<string> Domains, Dictionary<string, List<string>> Paths, string CosmeticScript)
+    {
+        internal static BundledRules Load()
+        {
+            var domains = new HashSet<string>(StringComparer.Ordinal);
+            var paths = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            using var cosmetic = OpenAsset("Blank.AdSlots");
+            using var reader = OpenAsset("Blank.Blocklist");
+            while (reader.ReadLine() is { } line)
+            {
+                string rule = line.Trim();
+                if (rule.Length == 0 || rule.StartsWith('#')) continue;
+                int slash = rule.IndexOf('/');
+                if (slash < 0)
+                {
+                    domains.Add(NormalizeHost(rule));
+                    continue;
+                }
+                string host = NormalizeHost(rule[..slash]);
+                if (!paths.TryGetValue(host, out var endpoints)) paths[host] = endpoints = [];
+                endpoints.Add(rule[slash..].TrimEnd('/'));
+            }
+            return new(domains, paths, cosmetic.ReadToEnd());
+        }
+    }
+
+    internal string CosmeticScript => bundled.Result.CosmeticScript;
     internal bool Enabled => preferences.Enabled;
     internal bool HadSettingsError { get; private set; }
+    internal IReadOnlyList<string> Exceptions => preferences.Exceptions;
+    /// <summary>When the public list in use was downloaded, or null while only the bundled rules are.</summary>
+    internal DateTime? UpdatedAt { get; private set; }
 
     internal AdShield(string profile, bool privateBrowsing = false)
     {
@@ -31,29 +60,13 @@ internal sealed class AdShield
         {
             try
             {
-                var saved = JsonSerializer.Deserialize<ShieldPreferences>(File.ReadAllText(settings));
+                var saved = JsonSerializer.Deserialize(File.ReadAllText(settings), ProfileJson.Default.ShieldPreferences);
                 if (saved is not null) preferences = saved with { Exceptions = saved.Exceptions ?? [] };
             }
             catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
                 HadSettingsError = true;
             }
-        }
-        using (var cosmetic = OpenAsset("Blank.AdSlots")) CosmeticScript = cosmetic.ReadToEnd();
-        using var reader = OpenAsset("Blank.Blocklist");
-        while (reader.ReadLine() is { } line)
-        {
-            string rule = line.Trim();
-            if (rule.Length == 0 || rule.StartsWith('#')) continue;
-            int slash = rule.IndexOf('/');
-            if (slash < 0)
-            {
-                domains.Add(NormalizeHost(rule));
-                continue;
-            }
-            string host = NormalizeHost(rule[..slash]);
-            if (!paths.TryGetValue(host, out var endpoints)) paths[host] = endpoints = [];
-            endpoints.Add(rule[slash..].TrimEnd('/'));
         }
     }
 
@@ -63,6 +76,7 @@ internal sealed class AdShield
     internal bool Blocks(Uri request, string pageHost)
     {
         if (!Protects(pageHost)) return false;
+        var (domains, paths, _) = bundled.Result;
         string page = NormalizeHost(pageHost);
         string candidate = NormalizeHost(request.IdnHost);
         while (candidate.Contains('.'))
@@ -91,6 +105,7 @@ internal sealed class AdShield
                 if (previous.Count >= 1000)
                 {
                     Volatile.Write(ref onlineDomains, previous);
+                    UpdatedAt = cache.LastWriteTimeUtc;
                     if (cache.LastWriteTimeUtc <= DateTime.UtcNow && DateTime.UtcNow - cache.LastWriteTimeUtc < TimeSpan.FromDays(3)) return;
                 }
             }
@@ -112,6 +127,7 @@ internal sealed class AdShield
             if (parsed.Count < 1000) return;
             ProfileFiles.SaveText(filterCache, source);
             Volatile.Write(ref onlineDomains, parsed);
+            UpdatedAt = DateTime.UtcNow;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or OperationCanceledException)
         {
@@ -119,9 +135,31 @@ internal sealed class AdShield
         }
     }
 
-    private static HashSet<string> ParseDomains(string text) => text.Split('\n')
-        .Select(line => line.Trim().ToLowerInvariant())
-        .Where(line => line.Length <= 253 && Domain.IsMatch(line)).Take(200_000).ToHashSet(StringComparer.Ordinal);
+    private static HashSet<string> ParseDomains(string text)
+    {
+        var parsed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var line in text.AsSpan().EnumerateLines())
+        {
+            var domain = line.Trim();
+            if (domain.Length is > 0 and <= 253 && IsDomain(domain)) parsed.Add(domain.ToString().ToLowerInvariant());
+            if (parsed.Count == 200_000) break;
+        }
+        return parsed;
+    }
+
+    /// <summary>Two or more labels of letters, digits and hyphens, none of them starting with a hyphen.</summary>
+    private static bool IsDomain(ReadOnlySpan<char> text)
+    {
+        bool dotted = false;
+        char previous = '.';
+        foreach (char current in text)
+        {
+            if (current is '.' or '-' ? previous == '.' : !char.IsAsciiLetterOrDigit(current)) return false;
+            dotted |= current == '.';
+            previous = current;
+        }
+        return dotted && previous != '.';
+    }
 
     internal void SetException(string host, bool excepted)
     {
@@ -132,7 +170,7 @@ internal sealed class AdShield
 
     private void Save(ShieldPreferences updated)
     {
-        ProfileFiles.SaveJson(settings, updated);
+        ProfileFiles.SaveText(settings, JsonSerializer.Serialize(updated, ProfileJson.Default.ShieldPreferences));
         preferences = updated;
         HadSettingsError = false;
     }

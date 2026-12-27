@@ -1,0 +1,181 @@
+"""Drives the published app on Windows the way a person would, with real pages.
+
+    pip install pywinauto pillow
+    python desktop/tests/smoke.py <Blank.Desktop.exe> <folder for the screenshots>
+
+It uses its own profile, so it never touches yours.
+"""
+import functools, http.server, os, pathlib, subprocess, sys, tempfile, threading, time
+
+from PIL import ImageGrab
+from pywinauto import Desktop, keyboard, mouse
+
+exe, shots = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2])
+shots.mkdir(parents=True, exist_ok=True)
+pages = pathlib.Path(__file__).parent / "pages"
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=pages))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+site = f"http://127.0.0.1:{server.server_port}/"
+environment = dict(os.environ, BLANK_PROFILE=tempfile.mkdtemp(prefix="blank-"))
+failures, timings = [], []
+
+
+def wait(what, probe, seconds=20):
+    """Waits for a condition. A failure is recorded with a screenshot, and the run goes on."""
+    limit = time.time() + seconds
+    while time.time() < limit:
+        try:
+            if value := probe():
+                print("ok  ", what, flush=True)
+                return value
+        except Exception:
+            pass
+        time.sleep(0.1)
+    print("FAIL", what, "| windows:", [w.window_text() for w in windows()], flush=True)
+    failures.append(f"{what} {[w.window_text() for w in windows()]}")
+    shot(f"fail-{len(failures)}")
+
+
+def windows():
+    return [w for w in Desktop(backend="uia").windows() if "blank." in w.window_text()]
+
+
+def titled(text):
+    return next((w for w in windows() if text in w.window_text()), None)
+
+
+def control(name, kind=None):
+    for window in Desktop(backend="uia").windows(process=app.pid):
+        for item in window.descendants(control_type=kind) if kind else window.descendants():
+            if item.window_text() == name and item.is_visible():
+                return item
+
+
+def click(name, kind="Button"):
+    item = wait(f"find {name}", lambda: control(name, kind))
+    if item:
+        item.click_input()
+        time.sleep(0.4)
+
+
+def shot(name):
+    time.sleep(0.5)
+    ImageGrab.grab().save(shots / f"{name}.png")
+
+
+def keys(text):
+    keyboard.send_keys(text, with_spaces=True, pause=0.02)
+    time.sleep(0.4)
+
+
+def launch(*arguments):
+    started = time.time()
+    process = subprocess.Popen([exe, *arguments], env=environment)
+    return process, started
+
+
+app, started = launch()
+wait("window opens", lambda: titled("blank."))
+timings.append(f"window {time.time() - started:.2f} s")
+time.sleep(3)
+shot("01-home")
+
+keys(site)
+shot("02-suggestions")
+keys("{ENTER}")
+wait("page loads and the ad request is blocked", lambda: titled("Prueba 204"))
+shot("03-page")
+
+click("Guardar en favoritos")
+wait("favorite is saved", lambda: control("Quitar de favoritos", "Button"))
+click("Protección contra anuncios y rastreo")
+wait("shield shows the blocked request", lambda: control("1", "Text"))
+shot("04-shield")
+keys("{ESC}")
+
+window = titled("Prueba")
+box = window.rectangle()
+page = (box.left + 330, box.top + 230)
+mouse.click(coords=page)
+wait("link opens a tab that knows its opener", lambda: titled("Abierta con enlace"))
+wait("tab strip appears", lambda: control("Prueba 204", "Button"))
+shot("05-tabs")
+
+middle = ((box.left + box.right) // 2, (box.top + box.bottom) // 2)
+mouse.click(coords=middle)
+time.sleep(1.5)
+screen = ImageGrab.grab().size
+wait("page goes full screen", lambda: titled("Abierta").rectangle().width() >= screen[0] and not control("Menú", "Button"))
+shot("06-fullscreen")
+mouse.click(coords=(screen[0] // 2, screen[1] // 2))
+wait("full screen ends", lambda: control("Menú", "Button"))
+wait("window goes back to its size", lambda: titled("Abierta").rectangle().width() == box.width())
+
+mouse.click(coords=middle)
+time.sleep(1.5)
+keys("{ESC}")
+wait("Esc leaves full screen", lambda: control("Menú", "Button"))
+
+keys("^t")
+wait("Ctrl T works while the page has the keyboard", lambda: control("Inicio", "Button") and windows()[0].window_text() == "blank.")
+shot("07-new-tab")
+keys("^w")
+wait("Ctrl W closes it", lambda: titled("Abierta"))
+keys("^{TAB}")
+wait("Ctrl Tab changes tab", lambda: titled("Prueba"))
+keys("%{LEFT}")
+wait("going back from the first page shows home", lambda: windows()[0].window_text() == "blank.")
+keys("%{RIGHT}")
+wait("going forward returns to the page", lambda: titled("Prueba"))
+
+keys("^h")
+wait("history lists both pages", lambda: control("Prueba 204", "Button") and control("Abierta con enlace", "Button"))
+shot("08-history")
+keys("{ESC}")
+click("Menú")
+shot("09-menu")
+click("Ajustes")
+click("Oscuro")
+shot("10-settings-dark")
+keys("{ESC}")
+shot("11-page-dark")
+click("Menú")
+click("blank.privacy")
+shot("12-privacy-dark")
+keys("{ESC}")
+
+keys("^+n")
+wait("private window opens", lambda: titled("Privada"))
+time.sleep(2)
+keys(site + "{ENTER}")
+wait("private page loads", lambda: titled("Prueba 204 · blank. · Privada"))
+shot("13-private")
+keys("^w")
+wait("private window closes", lambda: not titled("Privada"))
+
+click("Maximizar")
+time.sleep(1)
+shot("14-maximized")
+click("Restaurar")
+
+click("Cerrar ventana")
+wait("app closes", lambda: app.poll() is not None)
+
+app, started = launch(site)
+wait("second start opens the address it is given", lambda: titled("Prueba 204"))
+timings.append(f"second start with page {time.time() - started:.2f} s")
+wait("favorite was remembered", lambda: control("Quitar de favoritos", "Button"))
+shot("15-second-start")
+app.terminate()
+
+summary = f"{len(failures)} failures {failures} | " + " | ".join(timings)
+# GitHub shows this line on the run's page.
+print(f"::{'error' if failures else 'notice'}::{summary}")
+sys.exit(bool(failures))
