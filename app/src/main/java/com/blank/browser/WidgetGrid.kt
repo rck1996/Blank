@@ -24,6 +24,7 @@ internal class WidgetGrid(context: Context, private val gap: Int, private val mi
     private var dragged: View? = null
     private var moved = false
     private var last: View? = null
+    private val touch = android.graphics.Point()
 
     init { setOnDragListener { _, event -> onDrag(event) } }
 
@@ -34,13 +35,26 @@ internal class WidgetGrid(context: Context, private val gap: Int, private val mi
         card.setOnLongClickListener { start(card) }
     }
 
+    override fun onInterceptTouchEvent(event: android.view.MotionEvent): Boolean {
+        touch.set(event.x.toInt(), event.y.toInt())
+        return false
+    }
+
+    /** Keeps the card under the finger where it was held, instead of jumping to its middle. */
+    private class Shadow(card: View, private val x: Int, private val y: Int) : View.DragShadowBuilder(card) {
+        override fun onProvideShadowMetrics(size: android.graphics.Point, touch: android.graphics.Point) {
+            super.onProvideShadowMetrics(size, touch)
+            touch.set(x.coerceIn(0, size.x), y.coerceIn(0, size.y))
+        }
+    }
+
     private fun start(card: View): Boolean {
         dragged = card
         moved = false
         last = null
         // A private type, so that text fields do not take the card for text.
         val data = ClipData("widget", arrayOf(MIME), ClipData.Item(""))
-        if (!card.startDragAndDrop(data, View.DragShadowBuilder(card), card, View.DRAG_FLAG_OPAQUE)) { dragged = null; held(card) }
+        if (!card.startDragAndDrop(data, Shadow(card, touch.x - card.left, touch.y - card.top), card, View.DRAG_FLAG_OPAQUE)) { dragged = null; held(card) }
         return true
     }
 
