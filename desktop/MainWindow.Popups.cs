@@ -1,6 +1,4 @@
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Win32;
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -72,6 +70,7 @@ public partial class MainWindow
             items.Children.Add(Divider());
             Add("bookmark", "Favoritos", null, () => ShowLibrary(history: false));
             Add("history", "Historial", "Ctrl H", () => ShowLibrary(history: true));
+            Add("download", "Descargas", "Ctrl J", ShowDownloads);
             Add("shield", "blank.privacy", null, ShowPrivacy);
             Add("settings", "Ajustes", null, ShowSettings);
         }
@@ -156,12 +155,22 @@ public partial class MainWindow
             change();
             Refresh();
             RefreshBlocked();
-            foreach (var tab in tabs) if (tab.Address is not null) tab.Core?.Reload();
+            foreach (var tab in tabs.ToArray()) if (tab.Core is { } core) ReloadProtected(tab, core);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Toast("No se pudo guardar la configuración de protección.");
         }
+    }
+
+    private async void ReloadProtected(Tab tab, CoreWebView2 core)
+    {
+        try
+        {
+            await UpdateVideoScript(tab, core);
+            if (!tab.Closed && tab.Address is not null) core.Reload();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
     }
 
     private void ToggleFavorite()
@@ -264,44 +273,5 @@ public partial class MainWindow
             }
             finally { deferral.Complete(); }
         });
-    }
-
-    private void SaveDownload(CoreWebView2DownloadStartingEventArgs request)
-    {
-        request.Handled = true;
-        var deferral = request.GetDeferral();
-        Dispatcher.BeginInvoke(() =>
-        {
-            try
-            {
-                var dialog = new SaveFileDialog
-                {
-                    Title = privateBrowsing ? "Guardar archivo en el dispositivo" : "Guardar descarga",
-                    FileName = Path.GetFileName(request.ResultFilePath), OverwritePrompt = true, Filter = "Todos los archivos|*.*"
-                };
-                if (!IsLoaded || dialog.ShowDialog(this) != true)
-                {
-                    request.Cancel = true;
-                    return;
-                }
-                request.ResultFilePath = dialog.FileName;
-                var download = request.DownloadOperation;
-                download.StateChanged += (_, _) =>
-                {
-                    if (download.State == CoreWebView2DownloadState.Completed)
-                        Toast("Archivo guardado", "Abrir carpeta", () => ShowInFolder(dialog.FileName));
-                    else if (download.State == CoreWebView2DownloadState.Interrupted) Toast("La descarga se interrumpió.");
-                };
-                Toast($"Descargando {Path.GetFileName(dialog.FileName)}…");
-            }
-            finally { deferral.Complete(); }
-        });
-    }
-
-    /// <summary>Opens the folder with the file selected. It never runs the file.</summary>
-    private static void ShowInFolder(string file)
-    {
-        try { Process.Start("explorer.exe", $"/select,\"{file}\""); }
-        catch (System.ComponentModel.Win32Exception) { }
     }
 }

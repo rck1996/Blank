@@ -24,13 +24,44 @@ public partial class App : Application
             options: new CoreWebView2EnvironmentOptions { ScrollBarStyle = CoreWebView2ScrollbarStyle.FluentOverlay });
     }
 
+    private Instance? instance;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         // The interface is in Spanish, so its dates and numbers are too, also when Windows is in another language.
         if (CultureInfo.CurrentCulture.TwoLetterISOLanguageName != "es")
             CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("es");
-        Uri? first = e.Args.Length > 0 ? Address.Destination(e.Args[0]) : null;
-        new MainWindow(privateBrowsing: false, first).Show();
+        string given = e.Args.Length > 0 ? e.Args[0] : "";
+        instance = new Instance(ProfileFolder);
+        // Without an answer the other copy is closing, or stuck. Either way the person gets a window.
+        if (!instance.IsFirst && instance.Send(given) || !instance.TakeOver() && !instance.IsFirst && instance.Send(given))
+        {
+            Shutdown();
+            return;
+        }
+        if (instance.IsFirst) _ = instance.Listen(address => Dispatcher.BeginInvoke(() => Open(address)));
+        new MainWindow(privateBrowsing: false, Address.Destination(given)).Show();
+        _ = Task.Run(DefaultBrowser.Refresh);
+    }
+
+    /// <summary>Another program opened a link, or the person started blank. again.</summary>
+    private void Open(string address)
+    {
+        var first = Address.Destination(address);
+        if (Windows.OfType<MainWindow>().FirstOrDefault(window => !window.IsPrivate) is { } window) window.OpenFromOutside(first);
+        else new MainWindow(privateBrowsing: false, first).Show();
+    }
+
+    /// <summary>When the last window goes, a new copy may start at once instead of talking to this one.</summary>
+    internal void WindowClosed(MainWindow closed)
+    {
+        if (!Windows.OfType<MainWindow>().Any(window => window != closed)) instance?.Dispose();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        instance?.Dispose();
+        base.OnExit(e);
     }
 }

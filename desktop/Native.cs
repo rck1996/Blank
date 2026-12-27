@@ -42,5 +42,19 @@ internal static class Native
             (int)(bottomRight.X - topLeft.X), (int)(bottomRight.Y - topLeft.Y), noZOrderNoActivate);
     }
 
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint process);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AllowSetForegroundWindow(uint process);
+
+    /// <summary>Lets the process at the other end bring its window to the front.</summary>
+    internal static void AllowForeground(System.IO.Pipes.NamedPipeClientStream pipe)
+    {
+        if (GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint process)) AllowSetForegroundWindow(process);
+    }
+
     internal static Point ScreenPoint(nint packed) => new((short)(packed & 0xffff), (short)((packed >> 16) & 0xffff));
 }

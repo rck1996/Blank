@@ -52,6 +52,7 @@ public partial class MainWindow : Window
         dark = privateBrowsing || Theme.IsDark(settings.Theme);
         Theme.Apply(Resources, dark);
         shield = new AdShield(profile, privateBrowsing);
+        downloads = new DownloadList(privateBrowsing ? null : Path.Combine(profile, "downloads.json"));
         library = new BrowserLibrary(Path.Combine(profile, "library.json"));
         LoadProfile();
 
@@ -91,6 +92,14 @@ public partial class MainWindow : Window
         address.LostKeyboardFocus += (_, _) => ShowAddress();
         suggestions = new Suggestions(address, addressField, Root, Suggest, SubmitAddress);
 
+        downloadsButton = new FlatButton
+        {
+            Width = 36, Height = 36, Visibility = Visibility.Collapsed, ToolTip = "Descargas",
+            Content = new Grid { Children = { downloadRing, Ui.Icon("download", 16) } }
+        }.Named("Descargas");
+        downloadsButton.Click += (_, _) => ShowDownloadPanel();
+        progressTimer.Tick += (_, _) => MeasureDownloads();
+        Trailing.Children.Add(downloadsButton);
         Trailing.Children.Add(Ui.IconButton("plus", "Nueva pestaña", () => NewTab()));
         menu = Ui.IconButton("ellipsis", "Menú", ShowMenu);
         Trailing.Children.Add(menu);
@@ -115,7 +124,7 @@ public partial class MainWindow : Window
         FitFrame();
 
         BuildHome();
-        current = AddTab(select: true);
+        current = RestoreSession(first) ?? AddTab(select: true);
         Refresh();
         ContentRendered += (_, _) => Start(first);
         Deactivated += (_, _) => popup?.SetCurrentValue(System.Windows.Controls.Primitives.Popup.IsOpenProperty, false);
@@ -136,14 +145,15 @@ public partial class MainWindow : Window
     private void Start(Uri? first)
     {
         if (!privateBrowsing) RefreshBlocked();
-        _ = Task.Run(() => shield.RefreshFiltersAsync(allowDownload: !privateBrowsing));
-        if (first is not null) Navigate(first);
+        _ = Task.Run(() => shield.RefreshLists(allowDownload: !privateBrowsing));
+        if (!current.AtHome) Wake(current);
         else
         {
             homeAddress.Focus();
             _ = EngineFor(current);
         }
         upkeep.Start();
+        sessionTimer.Tick += (_, _) => { sessionTimer.Stop(); SaveSession(); };
         if (shortcutsLoadFailed) Toast("No se pudieron leer los accesos directos guardados.");
     }
 
@@ -152,6 +162,7 @@ public partial class MainWindow : Window
         if (privateBrowsing) return;
         try { library.Load(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { libraryLoadFailed = true; }
+        downloads.Load();
         try { shortcuts = Shortcut.Load(ShortcutsPath); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { shortcutsLoadFailed = true; }
         try
@@ -177,10 +188,27 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool closeAnyway;
+
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
         if (e.Cancel) return;
+        if (!closeAnyway && downloads.Active.Any())
+        {
+            e.Cancel = true;
+            // A window that is closing cannot show a question, so ask after this.
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (downloads.Active.Any() && !Sheet.Ask(this, Root, "Hay descargas en curso", "Si cierras la ventana, se cancelan.", "Cerrar", "Seguir")) return;
+                closeAnyway = true;
+                Close();
+            });
+            return;
+        }
+        sessionTimer.Stop();
+        SaveSession();
+        downloads.Save();
         LeaveFullScreen();
         var size = RestoreBounds;
         if (!size.IsEmpty)
@@ -192,7 +220,21 @@ public partial class MainWindow : Window
         base.OnClosed(e);
         SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
         upkeep.Stop();
+        progressTimer.Stop();
         foreach (var tab in tabs.ToArray()) Discard(tab);
+        ((App)Application.Current).WindowClosed(this);
+    }
+
+    internal bool IsPrivate => privateBrowsing;
+
+    internal void OpenFromOutside(Uri? destination)
+    {
+        if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
+        Activate();
+        if (destination is null) return;
+        LeaveFullScreen();
+        if (current is not { AtHome: true, Address: null }) Select(AddTab(select: false));
+        Navigate(destination);
     }
 
     // Theme
@@ -410,6 +452,7 @@ public partial class MainWindow : Window
             case (ModifierKeys.Control, Key.R) or (ModifierKeys.None, Key.F5): Reload(); return true;
             case (ModifierKeys.Control, Key.D): ToggleFavorite(); return true;
             case (ModifierKeys.Control, Key.H): ShowLibrary(history: true); return true;
+            case (ModifierKeys.Control, Key.J): ShowDownloads(); return true;
             case (ModifierKeys.Alt, Key.Left): GoBack(); return true;
             case (ModifierKeys.Alt, Key.Right): GoForward(); return true;
             case (ModifierKeys.Alt, Key.Home): ShowHome(); return true;

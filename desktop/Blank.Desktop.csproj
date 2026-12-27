@@ -8,7 +8,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>Blank.Desktop</RootNamespace>
     <AssemblyName>Blank.Desktop</AssemblyName>
-    <Version>0.2.1</Version>
+    <Version>0.3.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>Resources/blank.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -27,7 +27,9 @@
     <Resource Include="Resources/blank.ico" />
     <Resource Include="../app/src/main/res/font/figtree_*.ttf" LinkBase="fonts" />
     <EmbeddedResource Include="../app/src/main/assets/blocklist.txt" LogicalName="Blank.Blocklist" />
-    <EmbeddedResource Include="../app/src/main/assets/ad-slots.js" LogicalName="Blank.AdSlots" />
+    <EmbeddedResource Include="../app/src/main/assets/cosmetics.txt" LogicalName="Blank.Cosmetics" />
+    <EmbeddedResource Include="../app/src/main/assets/hide.js" LogicalName="Blank.Hide" />
+    <EmbeddedResource Include="../app/src/main/assets/youtube.js" LogicalName="Blank.YouTube" />
   </ItemGroup>
   <Target Name="RemoveWebView2WinFormsReference" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>

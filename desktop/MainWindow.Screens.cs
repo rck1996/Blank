@@ -322,7 +322,8 @@ public partial class MainWindow
         protection.Height = 64;
         protection.Margin = new Thickness(4, 14, 4, 0);
         content.Children.Add(protection);
-        content.Children.Add(Fact("rotate-cw", "Lista pública", shield.UpdatedAt is { } updated ? $"Actualizada el {updated.ToLocalTime():d 'de' MMMM}" : "Se descargará al tener conexión"));
+        content.Children.Add(Fact("rotate-cw", "Rastreadores y anuncios", ListDate(shield.DomainsUpdatedAt)));
+        content.Children.Add(Fact("rotate-cw", "Huecos de anuncios", "EasyList. " + ListDate(shield.HidingUpdatedAt)));
 
         if (shield.Exceptions.Count > 0)
         {
@@ -339,6 +340,8 @@ public partial class MainWindow
 
         content.Children.Add(Section("Siempre"));
         content.Children.Add(Fact("check", "Permisos por sitio", "Cámara, micrófono y ubicación preguntan cada vez"));
+        content.Children.Add(Fact("check", "Sin cookies de terceros", "Los sitios incrustados en una página no pueden seguirte con ellas"));
+        content.Children.Add(Fact("check", "Conexión cifrada primero", "Las direcciones http se abren con https si el sitio lo ofrece"));
         content.Children.Add(Fact("check", "Sin ventanas emergentes", "Solo se abren las que tocas"));
         content.Children.Add(Fact("check", "Todo en este equipo", "Favoritos e historial no salen de tu perfil de Windows"));
 
@@ -358,6 +361,9 @@ public partial class MainWindow
         content.Children.Add(actions);
         ShowScreen("", "privacy", "Lo que blank. bloquea y lo que recuerda", content);
     }
+
+    private static string ListDate(DateTime? updated) =>
+        updated is { } date ? $"Actualizada el {date.ToLocalTime():d 'de' MMMM}" : "Se descargará al tener conexión";
 
     private static Grid Fact(string icon, string title, string detail)
     {
@@ -405,6 +411,25 @@ public partial class MainWindow
         size.Margin = new Thickness(4, 10, 4, 0);
         content.Children.Add(size);
 
+        content.Children.Add(Section("Al abrir blank."));
+        content.Children.Add(Segments(
+            ("Seguir donde lo dejé", settings.Restore, () => Save(settings with { Restore = true })),
+            ("Empezar en inicio", !settings.Restore, () => Save(settings with { Restore = false }))));
+        bool chosen = DefaultBrowser.IsDefault;
+        var standard = Ui.Row(Ui.Icon("globe", 18), "Navegador predeterminado",
+            chosen ? "Los enlaces de otras aplicaciones se abren en blank." : "Elige blank. en los ajustes de Windows",
+            chosen ? Ui.Icon("check", 18, "Orange") : Ui.Icon("external-link", 17, "Muted"), ChooseDefaultBrowser, 64);
+        standard.Padding = new Thickness(4, 0, 8, 0);
+        standard.Margin = new Thickness(0, 6, 0, 0);
+        content.Children.Add(standard);
+
+        content.Children.Add(Section("Descargas"));
+        var ask = Ui.RowContent(Ui.Icon("folder-open", 18), "Preguntar dónde guardar", "Si no, los archivos van a tu carpeta Descargas",
+            Switch("Preguntar dónde guardar", settings.AskDownloads, on => Save(settings with { AskDownloads = on })));
+        ask.Height = 56;
+        ask.Margin = new Thickness(4, 0, 4, 0);
+        content.Children.Add(ask);
+
         content.Children.Add(Section("Buscador"));
         var engines = new StackPanel();
         foreach (var engine in SearchEngine.All)
@@ -424,6 +449,19 @@ public partial class MainWindow
         string version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
         content.Children.Add(Fact("house", $"blank. {version} para Windows", current.Core is { } core ? $"Motor WebView2 {core.Environment.BrowserVersionString}" : "Your browser. Your rules."));
         ShowScreen("Ajustes", null, null, content);
+    }
+
+    private void ChooseDefaultBrowser()
+    {
+        try
+        {
+            DefaultBrowser.Register();
+            DefaultBrowser.OpenWindowsSettings();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.ComponentModel.Win32Exception)
+        {
+            Toast("No se pudieron abrir los ajustes de Windows.");
+        }
     }
 
     private void EditBlankSearch()

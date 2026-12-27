@@ -20,6 +20,19 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
+    def do_GET(self):
+        if self.path != "/archivo.bin":
+            return super().do_GET()
+        # Slow enough to see the progress.
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Disposition", 'attachment; filename="archivo.bin"')
+        self.send_header("Content-Length", str(40 * 50_000))
+        self.end_headers()
+        for _ in range(40):
+            self.wfile.write(bytes(50_000))
+            time.sleep(0.1)
+
 
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=pages))
 threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -168,6 +181,31 @@ wait("page size changes", lambda: control("110 %", "Text"))
 keys("{ESC}")
 shot("12-page-110")
 
+keys("^l" + site + "privacy.html{ENTER}")
+wait("third-party cookies are blocked", lambda: titled("Cookies bloqueadas"))
+wait("the empty ad slot is hidden", lambda: titled("hueco oculto"), 3)
+keys("^lhttp://example.com{ENTER}")
+wait("an http address opens", lambda: titled("Example Domain"))
+wait("over https", lambda: control("Dirección o búsqueda", "Edit").get_value() == "example.com", 3)
+
+keys("^l" + site + "archivo.bin{ENTER}")
+wait("the downloads button appears", lambda: control("Descargas", "Button"))
+wait("the page stays", lambda: titled("Example Domain"), 5)
+click("Descargas")
+wait("progress shows", lambda: control("Cancelar archivo.bin", "Button"), 3)
+shot("12-download")
+wait("the download ends", lambda: control("Quitar archivo.bin de la lista", "Button"), 15)
+keys("{ESC}^j")
+wait("the list has the file", lambda: control("archivo.bin", "Button"), 5)
+shot("12-downloads")
+keys("{ESC}")
+
+second, started = launch(site + "opened.html")
+wait("a second copy hands over its address and leaves", lambda: second.poll() is not None, 10)
+wait("the address opens in this window", lambda: titled("Abierta sin enlace"))
+timings.append(f"link from another app {time.time() - started:.2f} s")
+keys("^w")
+
 keys("^+n")
 wait("private window opens", lambda: titled("Privada"))
 time.sleep(2)
@@ -188,6 +226,7 @@ wait("app closes", lambda: app.poll() is not None)
 app, started = launch(site)
 wait("second start opens the address it is given", lambda: titled("Prueba bloqueado"))
 timings.append(f"second start with page {time.time() - started:.2f} s")
+wait("the tabs of the last time are back", lambda: control("Example Domain", "Button") and control("Abierta con enlace", "Button"))
 wait("favorite was remembered", lambda: control("Quitar de favoritos", "Button"))
 shot("15-second-start")
 app.terminate()

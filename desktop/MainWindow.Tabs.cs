@@ -47,7 +47,62 @@ public partial class MainWindow
         {
             if (changed) ShowHomeContent();
         }
+        else if (tab.Sleeping) Wake(tab);
         else tab.View?.Focus();
+    }
+
+    // Session
+
+    private string SessionPath => Path.Combine(profile, "session.json");
+    private readonly System.Windows.Threading.DispatcherTimer sessionTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private Session? savedSession;
+    private bool forgetSession;
+
+    /// <summary>Puts back the tabs from the last time. Only the one in front loads. An address given by another program goes in its own tab.</summary>
+    private Tab? RestoreSession(Uri? first)
+    {
+        Tab? selected = null;
+        if (!privateBrowsing && settings.Restore && Session.Load(SessionPath) is { Tabs: { } saved } session)
+        {
+            for (int index = 0; index < saved.Count; index++)
+            {
+                if (saved[index] is not { Url: { } url } entry || !Address.TryWebUri(url, out var page)) continue;
+                var tab = AddTab(select: false);
+                (tab.AtHome, tab.Sleeping, tab.Address, tab.Title) = (false, true, page, entry.Title ?? "");
+                if (index <= session.Current || selected is null) selected = tab;
+            }
+        }
+        if (first is null) return selected;
+        var opened = AddTab(select: false);
+        (opened.AtHome, opened.Sleeping, opened.Address) = (false, true, first);
+        return opened;
+    }
+
+    private void Wake(Tab tab)
+    {
+        if (tab.Address is not { } page) return;
+        string title = tab.Title;
+        Navigate(tab, page);
+        // The name stays until the page brings its own.
+        tab.Title = title;
+        RefreshTabs();
+    }
+
+    private void SaveSession()
+    {
+        if (privateBrowsing || libraryLoadFailed) return;
+        var open = forgetSession || !settings.Restore ? [] : tabs.Where(tab => tab is { AtHome: false, Address: not null }).ToList();
+        var updated = new Session(open.Select(tab => new SavedTab(tab.Address!.AbsoluteUri, tab.Title)).ToList(), Math.Max(0, open.IndexOf(current)));
+        if (savedSession is { } before && before.Current == updated.Current && before.Tabs.SequenceEqual(updated.Tabs)) return;
+        try
+        {
+            ProfileFiles.SaveText(SessionPath, System.Text.Json.JsonSerializer.Serialize(updated, ProfileJson.Default.Session));
+            savedSession = updated;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The next change tries again.
+        }
     }
 
     private void StepTab(int step) => Select(tabs[(tabs.IndexOf(current) + step + tabs.Count) % tabs.Count]);
@@ -56,6 +111,8 @@ public partial class MainWindow
     {
         if (tabs.Count == 1)
         {
+            // Closing the last tab, unlike closing the window, means being done with it.
+            forgetSession = true;
             Close();
             return;
         }
@@ -104,7 +161,7 @@ public partial class MainWindow
 
     private async void Navigate(Tab tab, Uri destination)
     {
-        tab.AtHome = false;
+        tab.AtHome = tab.Sleeping = false;
         tab.Address = destination;
         tab.Loaded = null;
         tab.Title = "";
@@ -198,6 +255,8 @@ public partial class MainWindow
             else await view.EnsureCoreWebView2Async(environment);
             if (tab.Closed) return null;
             Connect(tab, view.CoreWebView2);
+            await PreparePrivacy(tab, view.CoreWebView2);
+            if (tab.Closed) return null;
             ApplyTheme(tab);
             view.ZoomFactor = PageZoom;
             Refresh();
@@ -234,7 +293,7 @@ public partial class MainWindow
             core.Settings.IsGeneralAutofillEnabled = false;
         }
         core.PermissionRequested += (_, e) => RequestSitePermission(tab, e);
-        core.DownloadStarting += (_, e) => SaveDownload(e);
+        core.DownloadStarting += (_, e) => StartDownload(tab, core, e);
         WatchRequests(tab, core);
 
         core.NavigationStarting += (_, e) =>
@@ -245,7 +304,19 @@ public partial class MainWindow
                 e.Cancel = e.Uri != "about:blank";
                 return;
             }
-            if (tab.Navigation != e.NavigationId) tab.Blocked = 0;
+            if (UpgradesToHttps(tab, destination))
+            {
+                e.Cancel = true;
+                tab.Upgraded = destination.IdnHost;
+                var secure = new UriBuilder(destination) { Scheme = "https", Port = 443 }.Uri;
+                Dispatcher.BeginInvoke(() => { if (!tab.Closed) core.Navigate(secure.AbsoluteUri); });
+                return;
+            }
+            if (tab.Navigation != e.NavigationId)
+            {
+                tab.Blocked = 0;
+                tab.BlockedAddresses.Clear();
+            }
             tab.Navigation = e.NavigationId;
             tab.Address = destination;
             tab.Loaded = null;
@@ -263,13 +334,24 @@ public partial class MainWindow
         {
             // From here on the page paints. One that sets no background expects white, also in the dark theme.
             if (tab.Address is not null && tab.View is { } view) view.DefaultBackgroundColor = System.Drawing.Color.White;
-            HideAdSlots(tab, core);
+            HideAds(tab, core, site: true);
         };
-        core.DOMContentLoaded += (_, _) => HideAdSlots(tab, core);
+        core.DOMContentLoaded += (_, _) => HideAds(tab, core, site: true);
         core.NavigationCompleted += (_, e) =>
         {
             if (e.NavigationId != tab.Navigation) return;
             tab.Loading = false;
+            if (!e.IsSuccess && tab.Upgraded is { } host && tab.Address is { } failed && failed.IdnHost == host && IsConnectionFailure(e.WebErrorStatus))
+            {
+                insecureHosts.Add(host);
+                tab.Upgraded = null;
+                Navigate(tab, new UriBuilder(failed) { Scheme = "http", Port = 80 }.Uri);
+                return;
+            }
+            tab.Upgraded = null;
+            // A link that turned out to be a download leaves the page as it was.
+            if (!e.IsSuccess && Address.TryWebUri(core.Source, out var stayed) && stayed != tab.Address) tab.Address = tab.Loaded = stayed;
+            if (e.IsSuccess) KeepHidingAds(tab, core);
             if (e.IsSuccess && Address.TryWebUri(core.Source, out var source))
             {
                 tab.Loaded = source;
@@ -370,18 +452,87 @@ public partial class MainWindow
             if (!shield.Blocks(resource, top.IdnHost)) return;
             e.Response = core.Environment.CreateWebResourceResponse(null, 204, "No Content", "Cache-Control: no-store");
             tab.Blocked++;
+            if (tab.BlockedAddresses.Count < 500) tab.BlockedAddresses.Add(e.Request.Uri);
             if (!privateBrowsing) blocked++;
         };
     }
 
-    private async void HideAdSlots(Tab tab, CoreWebView2 core)
+    /// <summary>Hides what is known for the site, then what its classes and ids ask for. Later passes only look for what is new.</summary>
+    private async void HideAds(Tab tab, CoreWebView2 core, bool site)
     {
         if (tab.Address is not { } page || !shield.Protects(page.IdnHost)) return;
-        try { await core.ExecuteScriptAsync(shield.CosmeticScript); }
-        catch (Exception ex) when (ex is InvalidOperationException or COMException)
+        try
+        {
+            var selectors = site ? shield.Cosmetics.ForHost(page.IdnHost) : [];
+            // Each round can bring new classes. Two are enough: the second asks for the rules of what the first found.
+            for (int round = 0; round < 2; round++)
+            {
+                string result = await core.ExecuteScriptAsync(
+                    $"{shield.HideScript}({Json(selectors)},{Json(tab.BlockedAddresses.ToList())})");
+                if (tab.Closed || tab.Address?.IdnHost != page.IdnHost) return;
+                var tokens = System.Text.Json.JsonSerializer.Deserialize(result, ProfileJson.Default.StringArray) ?? [];
+                selectors = shield.Cosmetics.ForTokens(page.IdnHost, tokens);
+                if (selectors.Count == 0) return;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException or System.Text.Json.JsonException)
         {
             // The document can be replaced while the script is running.
         }
+    }
+
+    private static string Json(List<string> values) => System.Text.Json.JsonSerializer.Serialize(values, ProfileJson.Default.ListString);
+
+    /// <summary>Pages often bring more ads after they load, and as the person reads.</summary>
+    private async void KeepHidingAds(Tab tab, CoreWebView2 core)
+    {
+        ulong navigation = tab.Navigation;
+        foreach (int seconds in new[] { 1, 2, 5, 10, 20, 40 })
+        {
+            await Task.Delay(TimeSpan.FromSeconds(seconds));
+            if (tab.Closed || tab.Navigation != navigation) return;
+            if (tab.View?.Visibility == Visibility.Visible) HideAds(tab, core, site: false);
+        }
+    }
+
+    /// <summary>Sites that did not answer over https. They are tried again the next time blank. opens.</summary>
+    private static readonly HashSet<string> insecureHosts = [];
+
+    private bool UpgradesToHttps(Tab tab, Uri destination)
+    {
+        if (destination is not { Scheme: "http", IsDefaultPort: true, HostNameType: UriHostNameType.Dns } || destination.IsLoopback) return false;
+        string host = destination.IdnHost;
+        // Names without a dot, .local and .lan are machines on the person's own network.
+        if (!host.Contains('.') || host.EndsWith(".local", StringComparison.Ordinal) || host.EndsWith(".lan", StringComparison.Ordinal)) return false;
+        // A site that answers https by going back to http would go around forever.
+        if (tab.Upgraded == host) insecureHosts.Add(host);
+        return !insecureHosts.Contains(host);
+    }
+
+    private static bool IsConnectionFailure(CoreWebView2WebErrorStatus error) => error is not (CoreWebView2WebErrorStatus.HostNameNotResolved
+        or CoreWebView2WebErrorStatus.Disconnected or CoreWebView2WebErrorStatus.OperationCanceled);
+
+    /// <summary>What has to be in place before the first page: no cookies for third parties, and the YouTube script.</summary>
+    private async Task PreparePrivacy(Tab tab, CoreWebView2 core)
+    {
+        try
+        {
+            await core.CallDevToolsProtocolMethodAsync("Network.enable", "{}");
+            await core.CallDevToolsProtocolMethodAsync("Network.setCookieControls",
+                """{"enableThirdPartyCookieRestriction":true,"disableThirdPartyCookieMetadata":true,"disableThirdPartyCookieHeuristics":true}""");
+        }
+        catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException)
+        {
+            // An older engine without this control. Known trackers are blocked anyway.
+        }
+        await UpdateVideoScript(tab, core);
+    }
+
+    private async Task UpdateVideoScript(Tab tab, CoreWebView2 core)
+    {
+        if (tab.VideoScript is { } old) core.RemoveScriptToExecuteOnDocumentCreated(old);
+        tab.VideoScript = null;
+        if (shield.YouTubeScript is { } script) tab.VideoScript = await core.AddScriptToExecuteOnDocumentCreatedAsync(script);
     }
 
     private async void RecordVisit(LibraryEntry entry)
@@ -416,6 +567,8 @@ public partial class MainWindow
 
     private void RefreshTabs()
     {
+        // Every change of a tab comes through here. Saving waits until things settle.
+        if (!privateBrowsing && !sessionTimer.IsEnabled) sessionTimer.Start();
         foreach (var gone in faces.Keys.Except(tabs).ToArray())
         {
             Strip.Children.Remove(faces[gone].Button);

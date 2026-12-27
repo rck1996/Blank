@@ -34,7 +34,7 @@ internal sealed record Shortcut(string Title, string Url)
 
 /// <summary>Theme is "system", "light" or "dark", as on Android.</summary>
 internal sealed record Settings(string Theme = "system", string Engine = "duckduckgo", long Blocked = 0, double Zoom = 1,
-    double Width = 0, double Height = 0, bool Maximized = false)
+    double Width = 0, double Height = 0, bool Maximized = false, bool Restore = true, bool AskDownloads = false)
 {
     internal static Settings Load(string path)
     {
@@ -53,11 +53,27 @@ internal sealed record Settings(string Theme = "system", string Engine = "duckdu
     internal void Save(string path) => ProfileFiles.SaveText(path, JsonSerializer.Serialize(this, ProfileJson.Default.Settings));
 }
 
+internal sealed record SavedTab(string Url, string Title);
+
+/// <summary>The open tabs, kept while the app is used so they also survive a restart of Windows.</summary>
+internal sealed record Session(List<SavedTab> Tabs, int Current)
+{
+    internal static Session? Load(string path)
+    {
+        try { return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), ProfileJson.Default.Session) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+}
+
 /// <summary>Generated at build time, so reading the profile does not need reflection on startup.</summary>
 [JsonSerializable(typeof(List<Shortcut>))]
 [JsonSerializable(typeof(Settings))]
 [JsonSerializable(typeof(LibraryData))]
 [JsonSerializable(typeof(ShieldPreferences))]
+[JsonSerializable(typeof(Session))]
+[JsonSerializable(typeof(List<SavedDownload>))]
+[JsonSerializable(typeof(string[]))]
+[JsonSerializable(typeof(List<string>))]
 internal sealed partial class ProfileJson : JsonSerializerContext;
 
 internal static class ProfileFiles

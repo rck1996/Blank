@@ -12,6 +12,8 @@ internal sealed class Tab
     internal CoreWebView2? Core => View?.CoreWebView2;
     internal bool Closed;
     internal bool AtHome = true;
+    /// <summary>Restored from the last time, and not loaded until the person looks at it.</summary>
+    internal bool Sleeping;
 
     /// <summary>The page in the address bar, which may still be loading.</summary>
     internal Uri? Address;
@@ -22,6 +24,11 @@ internal sealed class Tab
     internal bool Loading;
     internal ulong Navigation;
     internal int Blocked;
+    /// <summary>The addresses that were blocked in this page, so the boxes they leave can be removed.</summary>
+    internal readonly HashSet<string> BlockedAddresses = [];
+    internal string? VideoScript;
+    /// <summary>The host whose plain http address was changed to https, until its page has loaded.</summary>
+    internal string? Upgraded;
     internal DateTime HiddenSince = DateTime.UtcNow;
 
     internal string Name => AtHome || Address is null ? "Inicio"
