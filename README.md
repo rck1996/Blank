@@ -21,7 +21,7 @@ Functional minimalism, lowercase typography, generous space, neutral surfaces an
 - The dark theme uses the same neutrals inverted. Orange never changes.
 - `Ui.kt` holds the palette, type and shared components. Screens should not define their own colors.
 
-## Alpha 0.16
+## Alpha 0.16.2
 
 | Section | What it does |
 | --- | --- |
@@ -32,7 +32,7 @@ Functional minimalism, lowercase typography, generous space, neutral surfaces an
 | **blank.privacy** | Ad and tracker blocking by domain and endpoint, per-site exceptions, https only, data clearing |
 
 Bookmarks and history stay on the device. The search engine and theme can be changed in settings.
-To use Blank.search on Android, select `blank.search` under **Ajustes → Buscador** and enter the HTTPS address of an instance reachable from your device.
+**blank.search** is built into the Android browser. Open it from the home screen or main menu for Wikipedia and saved links. Configure a reachable HTTPS instance under **Ajustes → Buscador** to show Blank.search results inside the app. With no instance configured, web searches use Blank's selected search engine in the browser.
 
 ## Extensions
 

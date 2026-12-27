@@ -30,6 +30,11 @@
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"/>
         <activity
+            android:name=".BlankSearchActivity"
+            android:exported="false"
+            android:theme="@style/Blank.Light"
+            android:windowSoftInputMode="adjustResize"/>
+        <activity
             android:name=".BrowserActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
             android:exported="true"
