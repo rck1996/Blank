@@ -17,13 +17,42 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet publish desktop -c Release -r win-x64 --self-contained -o blank
+      - name: Build the installer
+        run: |
+          if (!(Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup --yes --no-progress | Out-Null }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source ?? "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc /Qp "/DVersion=$(([xml](Get-Content desktop/Blank.Desktop.csproj)).Project.PropertyGroup[0].Version)" desktop\installer.iss
+      - name: Install it
+        run: |
+          $setup = Start-Process installer/blank-windows-setup.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait -PassThru
+          if ($setup.ExitCode) { exit $setup.ExitCode }
       # Uses the app as a person would, with real pages, and keeps a screenshot of every step.
       - name: Try the app
         run: |
           Set-DisplayResolution -Width 1600 -Height 900 -Force
           pip install --quiet pywinauto pillow
           reg add HKCU\Software\Microsoft\Accessibility /v TextScaleFactor /t REG_DWORD /d ${{ matrix.text }} /f
-          python desktop/tests/smoke.py blank/Blank.Desktop.exe shots (${{ matrix.text }} / 100)
+          python desktop/tests/smoke.py $env:LOCALAPPDATA/Programs/blank/Blank.Desktop.exe shots (${{ matrix.text }} / 100)
+      - name: Take the pictures of the README
+        if: matrix.text == 100
+        continue-on-error: true
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          python desktop/tests/gallery.py $env:LOCALAPPDATA/Programs/blank/Blank.Desktop.exe gallery
+      - name: Update it while it is open, and uninstall it
+        run: |
+          $folder = "$env:LOCALAPPDATA\Programs\blank"
+          $env:BLANK_PROFILE = "$env:RUNNER_TEMP\profile"
+          $app = Start-Process "$folder\Blank.Desktop.exe" -PassThru
+          Start-Sleep 5
+          $setup = Start-Process installer/blank-windows-setup.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait -PassThru
+          if ($setup.ExitCode) { throw "The update ended with $($setup.ExitCode)" }
+          if (!$app.HasExited) { throw 'The open app was not closed' }
+          if (!(Test-Path "$folder\Blank.Desktop.exe")) { throw 'The update left no app' }
+          Start-Process "$folder\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 5
+          if (Test-Path "$folder\Blank.Desktop.exe") { throw 'The app is still there' }
+          if (!(Test-Path $env:BLANK_PROFILE)) { throw 'The profile is gone' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -34,3 +63,13 @@ jobs:
         with:
           name: blank-windows-alpha
           path: blank
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.text == 100
+        with:
+          name: blank-windows-setup
+          path: installer/blank-windows-setup.exe
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.text == 100
+        with:
+          name: blank-windows-gallery
+          path: gallery

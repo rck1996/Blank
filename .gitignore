@@ -5,3 +5,4 @@ local.properties
 .idea/
 desktop/bin/
 desktop/obj/
+installer/
