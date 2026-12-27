@@ -36,8 +36,8 @@ class BrowserActivity : BlankActivity() {
     @Volatile internal var shieldOn = true
     @Volatile internal var shieldExceptions: Set<String> = emptySet()
     /** Call after changing [shieldOn] or [shieldExceptions]. */
-    internal fun shieldChanged() = tabs.forEach { it.cleaner?.protectVideo(shieldOn, shieldExceptions, fastVideo) }
-    internal val fastVideo get() = prefs.getBoolean("youtube_fast", false)
+    internal fun shieldChanged() = tabs.forEach { it.cleaner?.protectVideo(shieldOn, shieldExceptions) }
+    internal var externalDialog: android.app.Dialog? = null
     internal val blockedTotal = AtomicLong()
     internal fun protects(host: String): Boolean = shieldOn && Shield.normalizeHost(host) !in shieldExceptions
     internal val selectedEngineId get() = prefs.getString("engine", null)

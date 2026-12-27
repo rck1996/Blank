@@ -29,7 +29,7 @@ Functional minimalism, lowercase typography, generous space, neutral surfaces an
 | **blank.home** | Editable shortcuts and widgets that can be dragged into place: YouTube channels, news, prices and pages that change, GitHub, the Chilean peso and notes |
 | **blank.studio** | JavaScript editor with the same runtime as installed widgets, console and live preview |
 | **blank.extensions** | Local catalog, permissions and per-site scripts |
-| **blank.privacy** | Ad and tracker blocking by domain and endpoint, per-site exceptions, EasyList element hiding, YouTube ad break removal, optional quick start on YouTube, https only, data clearing |
+| **blank.privacy** | Ad and tracker blocking by domain and endpoint, per-site exceptions, EasyList element hiding, YouTube ad break removal, https only, data clearing |
 
 Bookmarks and history stay on the device. The search engine and theme can be changed in settings.
 **blank.search** is built into the Android browser. Open it from the home screen or main menu for Wikipedia and saved links. Configure a reachable HTTPS instance under **Ajustes → Buscador** to show Blank.search results inside the app. With no instance configured, web searches use Blank's selected search engine in the browser.

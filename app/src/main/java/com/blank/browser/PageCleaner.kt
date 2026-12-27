@@ -63,12 +63,12 @@ internal class PageCleaner(private val view: WebView, private val protects: (Str
         }
     }
 
-    /** Applies from the next page load. [exceptions] are the sites where the user turned protection off; [fast] also asks for videos without ads. */
-    fun protectVideo(on: Boolean, exceptions: Set<String>, fast: Boolean = false) {
+    /** Applies from the next page load. [exceptions] are the sites where the user turned protection off. */
+    fun protectVideo(on: Boolean, exceptions: Set<String>) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
         youtube?.remove()
         youtube = if (!on) null else WebViewCompat.addDocumentStartJavaScript(
-            view, "${asset(view.context, "youtube.js")}(${JSONArray(exceptions.toList())},$fast);",
+            view, "${asset(view.context, "youtube.js")}(${JSONArray(exceptions.toList())});",
             setOf("https://youtube.com", "https://*.youtube.com", "https://*.youtube-nocookie.com")
         )
     }

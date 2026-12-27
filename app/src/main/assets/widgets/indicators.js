@@ -5,7 +5,7 @@ const pesos = (value) => '$' + value.toLocaleString('es-CL', { maximumFractionDi
 const day = (date) => new Date(date).toLocaleDateString('es', { day: 'numeric', month: 'short', timeZone: 'America/Santiago' });
 
 blank.widget({
-  name: 'Dólar, euro y UF',
+  name: 'Dólar y UF',
   interval: 3600,
   settings: [{ id: 'main', label: 'En grande', type: 'choice', value: 'Dólar', options: Object.keys(codes) }],
   render: async () => {

@@ -73,7 +73,7 @@ internal fun readerPage(article: Article, host: String, palette: Palette, font: 
     fun color(value: Int) = "#%06x".format(value and 0xffffff)
     fun safe(value: String) = TextUtils.htmlEncode(value)
     val direction = if (article.direction == "rtl") "rtl" else "ltr"
-    val details = listOf(article.site.ifBlank { host }, article.byline).map(String::trim).filter(String::isNotEmpty).distinct().joinToString(" · ")
+    val details = listOf(article.site.ifBlank { host }, article.byline).map(String::trim).filter(String::isNotEmpty).distinctBy(String::lowercase).joinToString(" · ")
     return """<!DOCTYPE html><html lang="${safe(article.language)}" dir="$direction"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="${if (palette.dark) "dark" else "light"}">

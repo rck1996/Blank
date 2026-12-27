@@ -16,13 +16,13 @@
       "items": [
        {
         "title": "Una casa de madera junto al lago",
-        "detail": "Taller Sur · hace 2 h",
+        "detail": "hace 2 h · Taller Sur",
         "image": "https://i.ytimg.com/",
         "fresh": true
        },
        {
         "title": "Pan de masa madre, paso a paso",
-        "detail": "Cocina lenta · hace 1 día",
+        "detail": "hace 1 día · Cocina lenta",
         "image": "https://i.ytimg.com/"
        }
       ]
@@ -45,11 +45,11 @@
       "items": [
        {
         "title": "El telescopio del norte estrena su primera imagen",
-        "detail": "Ciencia al día · hace 12 min"
+        "detail": "hace 12 min · Ciencia al día"
        },
        {
         "title": "Diez rutas cortas para este verano",
-        "detail": "A pie · hace 1 h"
+        "detail": "hace 1 h · A pie"
        }
       ]
      }
@@ -108,7 +108,7 @@
        },
        {
         "title": "Mejorar la búsqueda",
-        "detail": "busqueda · hace 18 min",
+        "detail": "hace 18 min · busqueda",
         "status": "success"
        }
       ]
@@ -118,8 +118,8 @@
   },
   {
    "id": "indicators",
-   "name": "Dólar, euro y UF",
-   "detail": "El valor de hoy en Chile y su último mes",
+   "name": "Dólar y UF",
+   "detail": "Dólar, euro, UF y UTM en Chile, con el último mes",
    "icon": "trending-up",
    "size": "medium",
    "interval": 3600,

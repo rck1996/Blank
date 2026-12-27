@@ -59,13 +59,13 @@ blank.widget({
       .slice(0, { small: 2, medium: 3, large: 8 }[blank.size])
       .map((video) => ({
         title: video.title,
-        detail: video.channel + ' · ' + blank.ago(video.date),
+        detail: blank.ago(video.date) + ' · ' + video.channel,
         image: 'https://i.ytimg.com/vi/' + video.id + '/mqdefault.jpg',
         fresh: Date.now() - video.date < 864e5,
         url: 'https://www.youtube.com/watch?v=' + video.id
       }));
     const components = [items.length ? blank.ui.list(items) : blank.ui.caption('Todavía no hay vídeos.')];
     if (failed.length) components.push(blank.ui.caption('Sin respuesta de ' + failed.map((r) => r.line).join(', ')));
-    return { components };
+    return { components, retry: failed.length ? 120 : 0 };
   }
 });

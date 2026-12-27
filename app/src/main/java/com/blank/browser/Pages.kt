@@ -55,7 +55,7 @@ internal fun BrowserActivity.createPage(tab: Tab, load: Boolean = true): WebView
     page.setDownloadListener { url, agent, disposition, mime, _ -> download(url, agent, disposition, mime) }
     page.setOnLongClickListener { linkMenu(page) }
     tab.view = page
-    tab.cleaner = PageCleaner(page, ::protects).apply { protectVideo(shieldOn, shieldExceptions, fastVideo) }
+    tab.cleaner = PageCleaner(page, ::protects).apply { protectVideo(shieldOn, shieldExceptions) }
     val state = tab.state
     tab.state = null
     if (load && (state == null || page.restoreState(state) == null)) tab.url?.let { page.loadUrl(it) }
@@ -261,7 +261,9 @@ private fun BrowserActivity.openExternal(url: String, tab: Tab) {
     intent.component = null
     intent.selector = null
     intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-    confirm("Abrir otra app", "${Address.displayHost(tab.url)} quiere abrir un enlace fuera de blank.", "Abrir") {
+    // Some pages ask again and again.
+    if (externalDialog?.isShowing == true) return
+    externalDialog = confirm("Abrir otra app", "${Address.displayHost(tab.url)} quiere abrir un enlace fuera de blank.", "Abrir") {
         try { startActivity(intent) } catch (_: ActivityNotFoundException) {
             if (fallback != null) tab.load(fallback) else toast("No hay una app para este enlace")
         } catch (_: SecurityException) { toast("No se pudo abrir el enlace") }

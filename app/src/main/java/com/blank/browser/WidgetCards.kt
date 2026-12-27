@@ -172,7 +172,7 @@ internal class RunningWidget(private val activity: BrowserActivity, private val 
         card.removeCallbacks(tick)
         // Coming home often should not ask the same service again each time.
         val age = System.currentTimeMillis() - lastAt
-        val wait = if (online && last != null && !failed && age in 0 until interval * 1000L) interval * 1000L - age else 0
+        val wait = if (online && last != null && !failed && age in 0 until next() * 1000L) next() * 1000L - age else 0
         card.postDelayed(tick, wait)
     }
 
@@ -183,6 +183,10 @@ internal class RunningWidget(private val activity: BrowserActivity, private val 
         lastAt = System.currentTimeMillis()
         surface.show(value)
         updated()
+        if (next() < interval) {
+            card.removeCallbacks(tick)
+            card.postDelayed(tick, next() * 1000L)
+        }
     }
 
     override fun onError(message: String) {
@@ -193,6 +197,12 @@ internal class RunningWidget(private val activity: BrowserActivity, private val 
         footer.text = "$text\nToca para reintentar"
         footer.setTextColor(activity.palette.ink)
         footer.visibility = View.VISIBLE
+    }
+
+    /** Seconds until the next draw. An answer with a part missing asks to try again sooner. */
+    private fun next(): Int {
+        val retry = (last as? JSONObject)?.optInt("retry") ?: 0
+        return if (retry > 0 && interval > 0) minOf(maxOf(retry, 30), interval) else interval
     }
 
     private fun updated() {
@@ -208,7 +218,7 @@ internal class RunningWidget(private val activity: BrowserActivity, private val 
         if (failed || !ready) { runtime?.destroy(); start() } else runtime?.render()
     }
 
-    fun refreshIfOld() { if (ready && System.currentTimeMillis() - lastAt > maxOf(interval, 60) * 1000L) runtime?.render() }
+    fun refreshIfOld() { if (ready && System.currentTimeMillis() - lastAt > maxOf(next(), 60) * 1000L) runtime?.render() }
 
     fun stop() {
         card.removeCallbacks(tick)
