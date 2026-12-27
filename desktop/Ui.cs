@@ -211,7 +211,10 @@ internal static class Ui
         move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(from, 0, time) { EasingFunction = Ease });
     }
 
-    /// <summary>A raised surface with a soft shadow. The shadow has its own layer, so the text stays sharp.</summary>
+    /// <summary>The room left on each side of a raised surface for its shadow.</summary>
+    internal const double Shadow = 24;
+
+    /// <summary>A raised surface with a soft shadow. The shadow has its own layer, so the text stays sharp. Its size includes the shadow.</summary>
     internal static Grid Raised(UIElement content, double radius = 16)
     {
         var shadow = new Border
@@ -221,6 +224,6 @@ internal static class Ui
         }.Brush(Border.BackgroundProperty, "Raised");
         var face = new Border { CornerRadius = new CornerRadius(radius), BorderThickness = new Thickness(1), Child = content }
             .Brush(Border.BackgroundProperty, "Raised").Brush(Border.BorderBrushProperty, "Line");
-        return new Grid { Margin = new Thickness(24, 14, 24, 32), Children = { shadow, face } };
+        return new Grid { Children = { new Grid { Margin = new Thickness(Shadow, 14, Shadow, 32), Children = { shadow, face } } } };
     }
 }

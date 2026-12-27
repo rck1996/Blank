@@ -58,8 +58,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         Title = WindowTitle;
         ApplyScale();
-        Width = Math.Min(settings.Width, SystemParameters.WorkArea.Width);
-        Height = Math.Min(settings.Height, SystemParameters.WorkArea.Height);
+        Width = Math.Min(settings.Width > 0 ? settings.Width : 1180 * Ui.Scale, SystemParameters.WorkArea.Width);
+        Height = Math.Min(settings.Height > 0 ? settings.Height : 780 * Ui.Scale, SystemParameters.WorkArea.Height);
         if (settings.Maximized && !privateBrowsing) WindowState = WindowState.Maximized;
 
         back = Ui.IconButton("arrow-left", "Atrás", GoBack);

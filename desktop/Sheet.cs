@@ -44,7 +44,7 @@ internal sealed class Sheet : Window
         };
         shade.MouseLeftButtonDown += (_, _) => Close();
         var card = Ui.Raised(body, 20).Scaled();
-        card.Width = 460;
+        card.Width = 460 + Ui.Shadow * 2;
         card.VerticalAlignment = VerticalAlignment.Center;
         card.HorizontalAlignment = HorizontalAlignment.Center;
         Content = new Grid { Children = { shade, card } };

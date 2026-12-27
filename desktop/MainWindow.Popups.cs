@@ -25,14 +25,14 @@ public partial class MainWindow
         bool same = target is not null && popupOwner == target && DateTime.UtcNow - popupClosed < TimeSpan.FromMilliseconds(250);
         ClosePopup();
         if (same) return;
-        const double shadow = 24;
         var surface = Ui.Raised(content).Scaled();
-        surface.Width = width + shadow * 2;
+        surface.Width = width + Ui.Shadow * 2;
         var opened = new Popup
         {
             AllowsTransparency = true, StaysOpen = false, Child = surface, PlacementTarget = target ?? Root,
-            Placement = target is null ? PlacementMode.MousePoint : PlacementMode.Bottom, VerticalOffset = -6 * Ui.Scale,
-            HorizontalOffset = (target is null || !alignRight ? -shadow : target.ActualWidth - width - shadow) * Ui.Scale
+            Placement = target is null ? PlacementMode.MousePoint : PlacementMode.Bottom, VerticalOffset = -6,
+            // In the units of the target, which already follows the text size.
+            HorizontalOffset = target is null || !alignRight ? -Ui.Shadow : target.ActualWidth - width - Ui.Shadow
         };
         popup = opened;
         popupOwner = target;
