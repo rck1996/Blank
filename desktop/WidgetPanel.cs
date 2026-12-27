@@ -12,8 +12,8 @@ namespace Blank.Desktop;
 internal sealed class WidgetPanel : Panel
 {
     internal const double Gap = 12;
-    private const double Step = 96, LeastColumn = 212;
-    private const int LeastSteps = 2;
+    private const double Step = 48, LeastColumn = 212;
+    private const int LeastSteps = 4;
     private readonly Dictionary<UIElement, Rect> places = [];
 
     internal static readonly DependencyProperty WideProperty = DependencyProperty.RegisterAttached("Wide", typeof(bool),

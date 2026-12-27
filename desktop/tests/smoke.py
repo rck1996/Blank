@@ -74,6 +74,19 @@ def control(name, kind=None):
                 return item
 
 
+def named(name, kind):
+    """A field is found by its name, because its text is what the person wrote."""
+    for window in Desktop(backend="uia").windows(process=app.pid):
+        for item in window.descendants(control_type=kind):
+            if item.element_info.name == name or item.element_info.element.CurrentName == name:
+                return item
+
+
+def text(part):
+    return next((item for window in Desktop(backend="uia").windows(process=app.pid)
+                 for item in window.descendants(control_type="Text") if part in item.window_text()), None)
+
+
 def click(name, kind="Button"):
     item = wait(f"find {name}", lambda: control(name, kind))
     if item:
@@ -207,6 +220,42 @@ wait("a second copy hands over its address and leaves", lambda: second.poll() is
 wait("the address opens in this window", lambda: titled("Abierta sin enlace"))
 timings.append(f"link from another app {time.time() - started:.2f} s")
 keys("^w")
+
+# Widgets, with the real services
+keys("^lhttps://example.com{ENTER}")
+wait("a page to follow", lambda: titled("Example Domain"))
+time.sleep(1)
+click("Menú")
+click("Añadir a blank.home")
+shot("13-add-to-home")
+click("Ver si cambia esta página")
+click("Añadir")
+wait("the page is added", lambda: control("Ver", "Button"), 5)
+click("Ver")
+wait("the followed page is read out of sight", lambda: control("Example Domain", "Button") and text("Sin cambios"), 40)
+click("Añadir widget")
+shot("13-catalog")
+click("Añadir Notas")
+click("Añadir Dólar, euro y UF")
+click("Añadir YouTube")
+keys("{ESC}")
+wait("the note is on the home screen", lambda: control("Notas", "Text"))
+note = wait("the note can be written", lambda: named("Escribe lo que no quieras olvidar", "Edit"))
+if note:
+    note.click_input()
+    keys("Comprar entradas")
+    time.sleep(1)
+    wait("the note is saved", lambda: "Comprar entradas" in (pathlib.Path(environment["BLANK_PROFILE"]) / "widgets.json").read_text("utf-8"), 5)
+wait("the indicators arrive", lambda: text("% desde el"), 25)
+click("Configurar")
+keys("@GoogleChromeDevelopers{TAB}")
+shot("13-youtube-settings")
+click("Guardar")
+wait("the videos arrive", lambda: text("hace ") and not control("Configurar", "Button"), 25)
+time.sleep(2)
+shot("13-widgets")
+mouse.scroll(coords=(box.left + 60, middle[1]), wheel_dist=-6)
+shot("13-widgets-below")
 
 keys("^+n")
 wait("private window opens", lambda: titled("Privada"))

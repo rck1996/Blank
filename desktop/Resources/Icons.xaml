@@ -39,4 +39,9 @@
     <Geometry x:Key="icon.code">M16 18 l6-6-6-6 M8 6 l-6 6 6 6</Geometry>
     <Geometry x:Key="icon.layout-grid">M4 3 h5 a1 1 0 0 1 1 1 v5 a1 1 0 0 1 -1 1 h-5 a1 1 0 0 1 -1 -1 v-5 a1 1 0 0 1 1 -1 z M15 3 h5 a1 1 0 0 1 1 1 v5 a1 1 0 0 1 -1 1 h-5 a1 1 0 0 1 -1 -1 v-5 a1 1 0 0 1 1 -1 z M15 14 h5 a1 1 0 0 1 1 1 v5 a1 1 0 0 1 -1 1 h-5 a1 1 0 0 1 -1 -1 v-5 a1 1 0 0 1 1 -1 z M4 14 h5 a1 1 0 0 1 1 1 v5 a1 1 0 0 1 -1 1 h-5 a1 1 0 0 1 -1 -1 v-5 a1 1 0 0 1 1 -1 z</Geometry>
     <Geometry x:Key="icon.pencil">M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z M15 5 l4 4</Geometry>
+    <Geometry x:Key="icon.circle-play">M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z M2 12 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0</Geometry>
+    <Geometry x:Key="icon.newspaper">M15 18h-5 M18 14h-8 M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2 M11 6 h6 a1 1 0 0 1 1 1 v2 a1 1 0 0 1 -1 1 h-6 a1 1 0 0 1 -1 -1 v-2 a1 1 0 0 1 1 -1 z</Geometry>
+    <Geometry x:Key="icon.eye">M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0 M9 12 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0</Geometry>
+    <Geometry x:Key="icon.git-pull-request">M15 18 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 M3 6 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 M13 6h3a2 2 0 0 1 2 2v7 M6 9 L6 21</Geometry>
+    <Geometry x:Key="icon.trending-up">M16 7h6v6 M22 7 l-8.5 8.5-5-5L2 17</Geometry>
 </ResourceDictionary>

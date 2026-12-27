@@ -55,6 +55,7 @@ public partial class MainWindow : Window
         downloads = new DownloadList(privateBrowsing ? null : Path.Combine(profile, "downloads.json"));
         widgets = new WidgetStore(Path.Combine(profile, "widgets.json"));
         widgetRuntime = new WidgetRuntime(() => App.Engine(privateBrowsing: false));
+        pageReader = new PageReader(() => App.Engine(privateBrowsing: false), shield.Blocks);
         library = new BrowserLibrary(Path.Combine(profile, "library.json"));
         LoadProfile();
 
@@ -228,6 +229,7 @@ public partial class MainWindow : Window
         progressTimer.Stop();
         widgetClock.Stop();
         widgetRuntime.Stop();
+        pageReader.Stop();
         foreach (var tab in tabs.ToArray()) Discard(tab);
         ((App)Application.Current).WindowClosed(this);
     }

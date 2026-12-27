@@ -15,6 +15,7 @@ public partial class MainWindow
     private static readonly TimeSpan RenderLimit = TimeSpan.FromSeconds(20);
     private readonly WidgetStore widgets;
     private readonly WidgetRuntime widgetRuntime;
+    private readonly PageReader pageReader;
     private readonly WidgetPanel widgetPanel = new() { MaxWidth = 960, Margin = new Thickness(0, 6, 0, 0) };
     private readonly StackPanel widgetArea = new() { Margin = new Thickness(0, 26, 0, 0) };
     private readonly Dictionary<string, WidgetCard> cards = [];
@@ -29,6 +30,8 @@ public partial class MainWindow
         internal required TextBlock Name;
         internal required FlatButton Footer;
         internal bool Opened, Ready, Running, HasResult;
+        /// <summary>Pages that are being read for it. They take longer than anything else a widget does.</summary>
+        internal int Reading;
         internal DateTime Started, Due;
         internal List<JsonObject> Settings = [];
     }
@@ -66,10 +69,14 @@ public partial class MainWindow
             return;
         }
         if (widgetClock.IsEnabled || cards.Count == 0 || !IsLoaded) return;
-        foreach (var card in cards.Values) card.Due = DateTime.UtcNow;
+        foreach (var card in cards.Values) card.Due = NextTime(card.Id);
         widgetClock.Start();
         RunWidgets();
     }
+
+    /// <summary>A widget that reads the network waits for its interval, also after closing blank. The others draw at once.</summary>
+    private DateTime NextTime(string id) => widgets.Host(id).Length > 0 && widgets.LastTime(id) is { } last
+        ? last.UtcDateTime.AddSeconds(Math.Max(60, widgets.Interval(id))) : DateTime.UtcNow;
 
     /// <summary>Brings the cards in line with the saved widgets. Those that stay keep what they show.</summary>
     private void RenderWidgets()
@@ -124,7 +131,7 @@ public partial class MainWindow
         DockPanel.SetDock(footer, Dock.Bottom);
 
         var view = new WidgetView((part, value) => _ = widgetRuntime.Event(id, part, value),
-            link => { Select(AddTab(select: false)); Navigate(link); }, () => ConfigureWidget(id)) { VerticalAlignment = VerticalAlignment.Center };
+            link => { Select(AddTab(select: false)); Navigate(link); }, () => ConfigureWidget(id)) { VerticalAlignment = VerticalAlignment.Top };
         var face = Ui.Card(new DockPanel { Children = { header, footer, view } }, 16);
         face.CornerRadius = new CornerRadius(20);
         face.MouseEnter += (_, _) => options.Opacity = 1;
@@ -132,7 +139,7 @@ public partial class MainWindow
         options.GotKeyboardFocus += (_, _) => options.Opacity = 1;
         options.LostKeyboardFocus += (_, _) => options.Opacity = face.IsMouseOver ? 1 : 0;
 
-        var card = new WidgetCard { Id = id, Face = face, View = view, Name = name, Footer = footer };
+        var card = new WidgetCard { Id = id, Face = face, View = view, Name = name, Footer = footer, Due = NextTime(id) };
         options.Click += (_, _) => WidgetMenu(card, options);
         face.MouseRightButtonUp += (_, e) => { e.Handled = true; WidgetMenu(card, null); };
         footer.Click += (_, _) => { card.Due = DateTime.UtcNow; RunWidgets(); };
@@ -157,18 +164,22 @@ public partial class MainWindow
             var now = DateTime.UtcNow;
             if (card.Running)
             {
+                if (card.Reading > 0) card.Started = now;
                 if (now - card.Started < RenderLimit) continue;
                 // It is opened again on the next try, in case it is stuck.
                 card.Running = card.Opened = card.Ready = false;
                 Fail(card, "Tardó demasiado");
             }
-            if (now < card.Due) continue;
+            if (card.Opened && now < card.Due) continue;
             card.Running = true;
             card.Started = now;
-            card.Due = DateTime.MaxValue;
             if (!card.HasResult) Wait(card);
-            if (card.Ready) await widgetRuntime.Render(card.Id);
-            else if (!card.Opened)
+            if (card.Ready)
+            {
+                card.Due = DateTime.MaxValue;
+                await widgetRuntime.Render(card.Id);
+            }
+            else
             {
                 card.Opened = true;
                 var environment = new JsonObject { ["size"] = widgets.Size(card.Id), ["settings"] = widgets[card.Id]?["settings"]?.DeepClone() ?? new JsonObject() };
@@ -183,6 +194,7 @@ public partial class MainWindow
     private void RestartWidget(WidgetCard card)
     {
         card.Opened = card.Ready = card.Running = false;
+        widgets.Expire(card.Id);
         card.Due = DateTime.UtcNow;
         RunWidgets();
     }
@@ -212,21 +224,9 @@ public partial class MainWindow
                 case "ready":
                     var about = (JsonObject)JsonNode.Parse(payload)!;
                     card.Ready = true;
+                    card.Running = false;
                     card.Settings = about.Items("settings").Take(8).ToList();
-                    // What was not chosen yet starts with the value that the script proposes.
-                    var chosen = widgets[id]?["settings"] as JsonObject ?? [];
-                    var missing = card.Settings.Where(item => !chosen.ContainsKey(item.Text("id")) && item.Text("value").Length > 0).ToList();
-                    if (missing.Count > 0)
-                    {
-                        widgets.Change(id, entry =>
-                        {
-                            if (entry["settings"] is not JsonObject values) entry["settings"] = values = [];
-                            foreach (var item in missing) values[item.Text("id")] = item["value"]!.DeepClone();
-                        });
-                        RestartWidget(card);
-                        return;
-                    }
-                    await widgetRuntime.Render(id);
+                    RunWidgets();
                     break;
                 case "render":
                     card.Running = false;
@@ -244,8 +244,12 @@ public partial class MainWindow
                 case "write" when JsonNode.Parse(payload) is JsonArray { Count: 2 } pair:
                     widgets.Write(id, pair[0]!.ToString(), pair[1]!.ToString());
                     break;
-                case "fetch" when JsonNode.Parse(payload) is JsonArray { Count: 2 } request:
-                    var (worked, body) = await WidgetNetwork.Get(request[1]!.ToString(), widgets.Host(id));
+                case "fetch" or "page" when JsonNode.Parse(payload) is JsonArray { Count: 2 } request:
+                    string wanted = request[1]!.ToString();
+                    card.Reading += type == "page" ? 1 : 0;
+                    var (worked, body) = await (type == "page" ? pageReader.Read(wanted, widgets.Host(id), widgets.Sites(id))
+                        : WidgetNetwork.Get(wanted, widgets.Host(id), widgets.Sites(id)));
+                    card.Reading -= type == "page" ? 1 : 0;
                     await widgetRuntime.Answer(id, request[0]!.ToString(), worked, body);
                     break;
             }
@@ -348,9 +352,16 @@ public partial class MainWindow
                 fields.Add((setting, sheet.AddChoice(setting.Text("label"), options, now)));
                 continue;
             }
+            if (setting.Text("type") == "lines")
+            {
+                var suggestions = setting.Items("suggestions").Take(6).Select(item => (item.Text("text"), item.Text("value"))).ToList();
+                var lines = sheet.AddLines(setting.Text("label"), now, setting.Text("placeholder"), suggestions);
+                fields.Add((setting, () => string.Join('\n', lines().Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0))));
+                continue;
+            }
             bool date = setting.Text("type") == "date";
             if (date && DateTime.TryParseExact(now, "yyyy-MM-dd", null, 0, out var day)) now = day.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
-            var field = sheet.AddField(setting.Text("label"), now, date ? "dd/mm/aaaa" : "", 200);
+            var field = sheet.AddField(setting.Text("label"), now, date ? "dd/mm/aaaa" : setting.Text("placeholder"), 4000);
             fields.Add((setting, () => field.Text.Trim()));
         }
         bool accepted = sheet.Action("Cancelar").Action("Guardar", () =>
@@ -432,6 +443,67 @@ public partial class MainWindow
             if (SystemParameters.ClientAreaAnimation) WidgetPanel.Glide(face, new Vector(held.X, held.Y));
             widgets.Move(card.Id, widgetPanel.Children.IndexOf(face));
         };
+    }
+
+    // From a page
+
+    /// <summary>Offers what page.js finds in the open page: a shortcut, its channel, its news, or to follow its price or its text.</summary>
+    private async void AddPageToHome()
+    {
+        if (current is not { Core: { } core, Loaded: { } page } tab) return;
+        JsonObject about;
+        try { about = JsonNode.Parse(await core.ExecuteScriptAsync(WidgetStore.Asset("page.js"))) as JsonObject ?? []; }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or System.Runtime.InteropServices.COMException) { about = []; }
+        if (tab != current || tab.Loaded != page || screen is not null) return;
+
+        var items = new StackPanel { Margin = new Thickness(6) };
+        var heading = Ui.Text("Añadir a blank.home", 13, "Muted", 500);
+        heading.Margin = new Thickness(14, 8, 14, 6);
+        items.Children.Add(heading);
+        void Add(string icon, string title, Action action) => items.Children.Add(MenuItem(icon, title, null, action));
+        bool known = shortcuts.Any(item => Address.TryWebUri(item.Url, out var saved) && saved == page);
+        if (!known && !shortcutsLoadFailed && shortcuts.Count < Shortcut.Limit) Add("globe", "Acceso directo", () =>
+        {
+            string title = tab.Title.Length is > 0 and <= Shortcut.TitleLimit ? tab.Title : DefaultTitle(page);
+            if (SaveShortcuts([.. shortcuts, new Shortcut(title, page.AbsoluteUri)])) Toast("Acceso añadido a tu inicio", "Ver", ShowHome);
+            else Toast("No se pudieron guardar los accesos directos.");
+        });
+        if (about.Text("channel") is { Length: > 0 } channel) Add("circle-play", "Vídeos nuevos de " + Shortened(channel), () => Follow("youtube", "channels", channel));
+        if (about.Text("feed") is { Length: > 0 } feed) Add("newspaper", "Noticias de " + Address.Display(page), () => Follow("news", "sites", feed));
+        if (page.Scheme == "https" && (about.Number("price") > 0 || about.Text("print").Length > 0))
+            Add("eye", about.Number("price") > 0 ? "Seguir el precio" : "Ver si cambia esta página", () => Follow("watch", "pages", page.AbsoluteUri));
+        OpenPopup(menu, items, 300, alignRight: true);
+    }
+
+    /// <summary>Adds one line to a setting of a widget, and the widget itself if it is not on the home screen yet.</summary>
+    private void Follow(string id, string setting, string line)
+    {
+        if (WidgetStore.Listed(id) is not { } listed) return;
+        if (widgets[id] is null)
+        {
+            if (widgets.IsFull)
+            {
+                Toast($"Caben {WidgetStore.Limit} widgets. Quita uno para añadir otro.");
+                return;
+            }
+            string reach = listed.Text("host") == WidgetNetwork.AnySite ? "Consultará solo las páginas que añadas, mientras miras tu inicio." : $"Consultará {listed.Text("host")} mientras miras tu inicio.";
+            if (!Sheet.Ask(this, Root, $"Añadir {listed.Text("name")}", reach, "Añadir")) return;
+            widgets.Add(listed);
+        }
+        var lines = ((widgets[id]!["settings"] as JsonObject)?.Text(setting) ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (lines.Contains(line))
+        {
+            Toast("Ya está en tu inicio", "Ver", ShowHome);
+            return;
+        }
+        widgets.Change(id, entry =>
+        {
+            if (entry["settings"] is not JsonObject values) entry["settings"] = values = [];
+            values[setting] = string.Join('\n', lines.Append(line));
+        });
+        RenderWidgets();
+        RestartWidget(cards[id]);
+        Toast($"Añadido a {listed.Text("name")}", "Ver", ShowHome);
     }
 
     // Catalog

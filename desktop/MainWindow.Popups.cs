@@ -77,6 +77,7 @@ public partial class MainWindow
         if (!current.AtHome && screen is null && current.View is { } view)
         {
             items.Children.Add(Divider());
+            if (!privateBrowsing && current.Loaded is not null) Add("layout-grid", "Añadir a blank.home", null, AddPageToHome);
             items.Children.Add(ZoomRow(view));
         }
         OpenPopup(menu, items, 268, alignRight: true);

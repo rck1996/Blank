@@ -224,6 +224,19 @@ internal static class Ui
         return field;
     }
 
+    /// <summary>Makes a field take several lines. It grows with its text up to a limit, and then scrolls.</summary>
+    internal static T Multiline<T>(this T field, TextBox input, double least, double most) where T : Border
+    {
+        field.Height = double.NaN;
+        input.AcceptsReturn = true;
+        input.TextWrapping = TextWrapping.Wrap;
+        input.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        input.VerticalContentAlignment = VerticalAlignment.Top;
+        (input.MinHeight, input.MaxHeight) = (least, most);
+        input.Margin = new Thickness(input.Margin.Left, 11, input.Margin.Right, 11);
+        return field;
+    }
+
     /// <summary>Follows the text size of Windows. Set by the window, and read by everything that opens over it.</summary>
     internal static double Scale { get; set; } = 1;
 

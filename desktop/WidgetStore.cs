@@ -11,7 +11,7 @@ namespace Blank.Desktop;
 internal sealed class WidgetStore
 {
     internal const int Limit = 8;
-    private const int MaxKeys = 32, MaxKey = 100, MaxValue = 8192;
+    private const int MaxKeys = 32, MaxKey = 100, MaxValue = 8192, MaxNote = 32_000;
     private readonly string path;
     private JsonObject data = [];
 
@@ -61,6 +61,9 @@ internal sealed class WidgetStore
     internal string Size(string id) => this[id]?.Text("size") is "small" or "medium" or "large" ? this[id]!.Text("size")
         : Listed(id)?.Text("size") is { Length: > 0 } size ? size : "medium";
     internal string Host(string id) => this[id]?.Flag("networkRevoked") == true ? "" : this[id]?.Text("host") ?? "";
+    /// <summary>The sites that the person wrote in the settings, the only ones that the "*" permission reaches.</summary>
+    internal HashSet<string> Sites(string id) =>
+        WidgetNetwork.Sites((this[id]?["settings"] as JsonObject)?.Select(setting => setting.Value?.ToString() ?? "") ?? []);
     internal int Interval(string id) => Math.Clamp((int)(this[id]?.Number("interval") ?? 0), 0, 3600);
 
     internal void Add(JsonObject listed)
@@ -113,7 +116,7 @@ internal sealed class WidgetStore
     internal void Write(string id, string key, string value)
     {
         string name = $"ext:{id}:{key}";
-        if (key.Length > MaxKey || value.Length > MaxValue || !data.ContainsKey(name) && Keys(id).Count() >= MaxKeys) return;
+        if (key.Length > MaxKey || value.Length > (id == "notes" && key == "text" ? MaxNote : MaxValue) || !data.ContainsKey(name) && Keys(id).Count() >= MaxKeys) return;
         data[name] = value;
         Save();
     }
@@ -127,6 +130,12 @@ internal sealed class WidgetStore
     {
         data["last:" + id] = new JsonObject { ["time"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ["value"] = value.DeepClone() };
         Save();
+    }
+
+    /// <summary>Makes the next look at the home screen ask again. The result stays until there is a new one.</summary>
+    internal void Expire(string id)
+    {
+        if (data["last:" + id] is JsonObject last) last["time"] = 0;
     }
 
     private void Save()

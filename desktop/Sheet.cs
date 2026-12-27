@@ -69,6 +69,31 @@ internal sealed class Sheet : Window
 
     private void Cover() => Native.Cover(this, area.PointToScreen(new Point()), area.PointToScreen(new Point(area.ActualWidth, area.ActualHeight)));
 
+    /// <summary>A field with one entry per line, and buttons that add the suggested ones.</summary>
+    internal Func<string> AddLines(string label, string value, string hint, IReadOnlyList<(string Text, string Value)> suggestions)
+    {
+        var input = AddField(label, value, hint, 4000);
+        ((Border)body.Children[^1]).Multiline(input, 64, 200);
+        if (suggestions.Count == 0) return () => input.Text;
+        var choices = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        foreach (var (text, line) in suggestions)
+        {
+            var add = Ui.Button("+ " + text, () =>
+            {
+                if (input.Text.Split('\n').Any(entry => entry.Trim() == line)) return;
+                input.Text = (input.Text.TrimEnd() + "\n" + line).TrimStart();
+                input.CaretIndex = input.Text.Length;
+            });
+            add.MinWidth = 0;
+            add.Height = 32;
+            add.Padding = new Thickness(12, 0, 12, 0);
+            add.Margin = new Thickness(0, 0, 6, 6);
+            choices.Children.Add(add);
+        }
+        body.Children.Add(choices);
+        return () => input.Text;
+    }
+
     internal TextBox AddField(string label, string value, string hint, int limit)
     {
         var name = Ui.Text(label, 13, "Muted", 500);

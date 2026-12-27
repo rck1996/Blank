@@ -1,7 +1,4 @@
 using Microsoft.Web.WebView2.Core;
-using System.IO;
-using System.Net;
-using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -16,7 +13,7 @@ internal sealed class WidgetRuntime(Func<Task<CoreWebView2Environment>> engine)
     private Task<CoreWebView2?>? start;
     private bool closed;
 
-    /// <summary>Widget, kind of message ("ready", "render", "error", "log", "write" or "fetch") and its content.</summary>
+    /// <summary>Widget, kind of message ("ready", "render", "error", "log", "write", "fetch" or "page") and its content.</summary>
     internal event Action<string, string, string>? Received;
     /// <summary>The engine is gone and everything has to be opened again.</summary>
     internal event Action? Lost;
@@ -99,50 +96,5 @@ internal sealed class WidgetRuntime(Func<Task<CoreWebView2Environment>> engine)
         closed = true;
         controller?.Close();
         controller = null;
-    }
-}
-
-/// <summary>The few public addresses that widgets may read, each only with its own permission.</summary>
-internal static class WidgetNetwork
-{
-    private const int MaxBody = 500_000;
-    private static readonly HttpClient Client = CreateClient();
-
-    private static readonly (string Permission, string Host, Func<string, bool> Path)[] Allowed =
-    [
-        ("api.github.com", "api.github.com", path =>
-            path.Split('/') is ["", "repos", { Length: > 0 }, { Length: > 0 }, "actions", "runs"]),
-        ("api.open-meteo.com", "api.open-meteo.com", path => path == "/v1/forecast"),
-        ("api.open-meteo.com", "geocoding-api.open-meteo.com", path => path == "/v1/search"),
-        ("en.wikipedia.org", "en.wikipedia.org", path => path == "/w/api.php")
-    ];
-
-    private static HttpClient CreateClient()
-    {
-        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.All })
-            { Timeout = TimeSpan.FromSeconds(12) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("blank-browser");
-        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-        return client;
-    }
-
-    /// <summary>Returns the body, or what went wrong in words for the person.</summary>
-    internal static async Task<(bool Worked, string Body)> Get(string address, string permission)
-    {
-        if (permission.Length == 0) return (false, "Sin permiso de red");
-        if (!Address.TryWebUri(address, out var uri) || uri is not { Scheme: "https", IsDefaultPort: true } || uri.Fragment.Length > 0
-            || !Allowed.Any(rule => rule.Permission == permission && rule.Host == uri.IdnHost && rule.Path(uri.AbsolutePath)))
-            return (false, "Dirección no autorizada");
-        try
-        {
-            using var response = await Client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
-            if (!response.IsSuccessStatusCode) return (false, $"El servicio respondió {(int)response.StatusCode}");
-            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
-            var buffer = new char[MaxBody + 1];
-            int length = await reader.ReadBlockAsync(buffer);
-            return length > MaxBody ? (false, "Respuesta demasiado grande") : (true, new string(buffer, 0, length));
-        }
-        catch (OperationCanceledException) { return (false, "El servicio tardó demasiado"); }
-        catch (Exception ex) when (ex is HttpRequestException or IOException) { return (false, "Sin conexión"); }
     }
 }

@@ -5,6 +5,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace Blank.Desktop;
 
@@ -87,6 +88,7 @@ internal sealed class WidgetView : StackPanel
                 return (icon, item => icon.Data = Glyph(item.Text("name")));
             case "button": return Button(part);
             case "input": return Input(part);
+            case "note": return Note(part);
             case "toggle": return Toggle(part);
             case "progress": return Progress();
             case "ring": return RingPart(part);
@@ -173,6 +175,39 @@ internal sealed class WidgetView : StackPanel
             Send();
         };
         return (field, item => input.Named(Short(item.Text("text"))).Tag = Short(item.Text("text")));
+    }
+
+    /// <summary>A longer text that is saved while it is written, half a second after the last key.</summary>
+    private (FrameworkElement, Action<JsonObject>) Note(JsonObject part)
+    {
+        string id = part.Text("id"), sent = "";
+        var input = new TextBox { FontSize = 14, MaxLength = 32_000 };
+        inputs[id] = input;
+        var field = Ui.Field(input).Multiline(input, 72, 320);
+        field.Background = Brushes.Transparent;
+        field.BorderThickness = new Thickness(0);
+        input.Margin = new Thickness(-2, 0, 0, 0);
+        TextBlock.SetLineHeight(input, 21);
+        var pause = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        void Save()
+        {
+            pause.Stop();
+            if (input.Text == sent) return;
+            sent = input.Text;
+            send(id, JsonValue.Create(sent));
+        }
+        pause.Tick += (_, _) => Save();
+        input.TextChanged += (_, _) => { pause.Stop(); if (input.Text != sent) pause.Start(); };
+        input.LostKeyboardFocus += (_, _) => Save();
+        input.Unloaded += (_, _) => Save();
+        return (field, item =>
+        {
+            input.Named(item.Text("placeholder") is { Length: > 0 } hint ? hint : "Nota").Tag = item.Text("placeholder");
+            // What is being written is newer than what the script knows.
+            if (pause.IsEnabled || input.IsKeyboardFocused || input.Text == item.Text("text")) return;
+            sent = item.Text("text");
+            input.Text = sent;
+        });
     }
 
     private (FrameworkElement, Action<JsonObject>) Toggle(JsonObject part)
@@ -265,7 +300,8 @@ internal sealed class WidgetView : StackPanel
             title = Short(item.Text("text"));
             if (!chart.IsMouseOver) label.Text = title;
             chart.Set((item["values"] as JsonArray)?.Take(60).Select(LooseJson.Number).ToArray() ?? [],
-                (item["labels"] as JsonArray)?.Take(60).Select(name => name?.ToString() ?? "").ToArray() ?? [], item.Text("unit"));
+                (item["labels"] as JsonArray)?.Take(60).Select(name => name?.ToString() ?? "").ToArray() ?? [], item.Text("unit"),
+                item["current"] is null ? -1 : (int)item.Number("current"));
         });
     }
 
@@ -284,6 +320,21 @@ internal sealed class WidgetView : StackPanel
         });
     }
 
+    /// <summary>A video's picture at the start of a row. Only YouTube's image server is ever asked for one.</summary>
+    private static Border? Picture(string address)
+    {
+        if (!Address.TryWebUri(address, out var uri) || uri is not { Scheme: "https", IdnHost: "i.ytimg.com", IsDefaultPort: true }) return null;
+        var picture = new Border { Width = 104, Height = 58, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 5, 0, 5) }.Brush(Border.BackgroundProperty, "Line");
+        async void Load()
+        {
+            if (await WidgetNetwork.Picture(uri) is not { } image) return;
+            picture.Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+            picture.Appear(0, 200);
+        }
+        Load();
+        return picture;
+    }
+
     private FrameworkElement ListRow(JsonObject item)
     {
         var (glyph, color, words) = item.Text("status") switch
@@ -296,23 +347,50 @@ internal sealed class WidgetView : StackPanel
             var other => ("", "Ink", other)
         };
         var lead = new Icon { Width = 18, Height = 18, Data = Glyph(glyph) }.Brush(Desktop.Icon.ForegroundProperty, color);
-        if (lead.Data is null) lead.Visibility = Visibility.Collapsed;
+        var picture = Picture(item.Text("image"));
+        bool twoLines = words.Length == 0;
+        FrameworkElement start = picture is null ? lead : picture;
+        bool bare = picture is null && lead.Data is null;
+        if (bare) lead.Visibility = Visibility.Collapsed;
         string detail = string.Join(" · ", new[] { words, Short(item.Text("detail"), 120) }.Where(text => text.Length > 0));
         var value = Ui.Text(Short(item.Text("value"), 30), 14, weight: 500);
         Typography.SetNumeralAlignment(value, FontNumeralAlignment.Tabular);
+        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Children = { value } };
         string title = Short(item.Text("title"), 120);
         if (!Address.TryWebUri(item.Text("url"), out var link) || link.Scheme != "https")
         {
-            var plain = Ui.RowContent(lead, title, detail.Length > 0 ? detail : null, value);
+            var plain = Ui.RowContent(start, title, detail.Length > 0 ? detail : null, trailing);
+            Finish(plain);
             plain.MinHeight = 46;
-            if (lead.Data is null) ((FrameworkElement)plain.Children[1]).Margin = new Thickness(0, 0, 14, 0);
+            if (bare) ((FrameworkElement)plain.Children[1]).Margin = new Thickness(0, 0, 14, 0);
             return plain;
         }
-        var row = Ui.Row(lead, title, detail.Length > 0 ? detail : null, value, () => open(link), 50);
-        row.Padding = new Thickness(8, 0, 8, 0);
+        var row = Ui.Row(start, title, detail.Length > 0 ? detail : null, trailing, () => open(link), picture is null ? 50 : 70);
+        Finish((Grid)row.Content);
+        row.Height = double.NaN;
+        row.MinHeight = picture is null ? 50 : 70;
+        row.Padding = new Thickness(8, 5, 8, 5);
         row.Margin = new Thickness(-8, 0, -8, 0);
-        if (lead.Data is null) ((FrameworkElement)((Grid)row.Content).Children[1]).Margin = new Thickness(0, 0, 14, 0);
+        if (bare) ((FrameworkElement)((Grid)row.Content).Children[1]).Margin = new Thickness(0, 0, 14, 0);
         return row;
+
+        // Headlines get a second line, and what is new a dot.
+        void Finish(Grid content)
+        {
+            var texts = (StackPanel)content.Children[1];
+            if (twoLines)
+            {
+                var headline = (TextBlock)texts.Children[0];
+                headline.TextWrapping = TextWrapping.Wrap;
+                headline.LineHeight = 19;
+                headline.MaxHeight = 38;
+            }
+            if (!item.Flag("fresh") || texts.Children.Count < 2) return;
+            var second = (TextBlock)texts.Children[1];
+            var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0, 6, 2), VerticalAlignment = VerticalAlignment.Center }
+                .Brush(Border.BackgroundProperty, "Orange").Named("Nuevo");
+            second.Inlines.InsertBefore(second.Inlines.FirstInline, new InlineUIContainer(dot) { BaselineAlignment = BaselineAlignment.Center });
+        }
     }
 
     private (FrameworkElement, Action<JsonObject>) Checklist(JsonObject part)
@@ -441,6 +519,8 @@ internal sealed class Chart : FrameworkElement
     private string[] labels = [];
     private string unit = "";
     private int pointed = -1;
+    /// <summary>The point in orange while the pointer is elsewhere, or -1 for the last one.</summary>
+    private int marked = -1;
 
     internal bool Line { get; init; }
     /// <summary>The value under the pointer in words, or null when the pointer leaves.</summary>
@@ -455,10 +535,10 @@ internal sealed class Chart : FrameworkElement
         MouseLeave += (_, _) => Point(-1);
     }
 
-    internal void Set(double[] updated, string[] names, string measure)
+    internal void Set(double[] updated, string[] names, string measure, int now)
     {
-        if (updated.AsSpan().SequenceEqual(values) && names.AsSpan().SequenceEqual(labels) && measure == unit) return;
-        (values, labels, unit) = (updated, names, measure);
+        if (updated.AsSpan().SequenceEqual(values) && names.AsSpan().SequenceEqual(labels) && measure == unit && now == marked) return;
+        (values, labels, unit, marked) = (updated, names, measure, now);
         InvalidateVisual();
     }
 
@@ -513,7 +593,7 @@ internal sealed class Chart : FrameworkElement
             }
         }
         drawing.DrawGeometry(null, new Pen(ink, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }, path);
-        var spot = At(Math.Max(0, pointed));
+        var spot = At(pointed >= 0 ? pointed : marked < 0 ? values.Length - 1 : Math.Min(marked, values.Length - 1));
         if (pointed >= 0) drawing.DrawLine(new Pen((Brush)GetValue(MutedProperty), 1) { DashStyle = new DashStyle([2, 3], 0) }, new Point(spot.X, 0), new Point(spot.X, bottom));
         drawing.DrawEllipse(accent, new Pen((Brush)GetValue(HollowProperty), 2), spot, 5, 5);
     }
