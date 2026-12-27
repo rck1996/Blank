@@ -184,6 +184,15 @@ internal static class Ui
         return field;
     }
 
+    /// <summary>Follows the text size of Windows. Set by the window, and read by everything that opens over it.</summary>
+    internal static double Scale { get; set; } = 1;
+
+    internal static T Scaled<T>(this T element) where T : FrameworkElement
+    {
+        element.LayoutTransform = Scale == 1 ? Transform.Identity : new ScaleTransform(Scale, Scale);
+        return element;
+    }
+
     internal static void Add(this Grid grid, UIElement child, int row = 0, int column = 0)
     {
         Grid.SetRow(child, row);

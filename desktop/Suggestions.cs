@@ -29,7 +29,7 @@ internal sealed class Suggestions
         popup = new Popup
         {
             AllowsTransparency = true, PlacementTarget = field, Placement = PlacementMode.Bottom, StaysOpen = true,
-            HorizontalOffset = -24, VerticalOffset = -8, Focusable = false, Child = Ui.Raised(list)
+            Focusable = false, Child = Ui.Raised(list)
         };
         host.Children.Add(popup);
         input.TextChanged += (_, _) => { if (input.IsKeyboardFocused && !quiet) Update(); };
@@ -59,7 +59,10 @@ internal sealed class Suggestions
             row.PreviewMouseLeftButtonDown += (_, e) => { e.Handled = true; Open(item.Text); };
             list.Children.Add(row);
         }
-        ((FrameworkElement)popup.Child).Width = field.ActualWidth + 48;
+        var surface = ((FrameworkElement)popup.Child).Scaled();
+        surface.Width = field.ActualWidth + 48;
+        popup.HorizontalOffset = -24 * Ui.Scale;
+        popup.VerticalOffset = -8 * Ui.Scale;
         bool opening = shown.Count > 0 && !popup.IsOpen;
         popup.IsOpen = shown.Count > 0;
         if (opening) popup.Child.Appear(-6, 140);

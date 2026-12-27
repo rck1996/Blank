@@ -57,6 +57,7 @@ public partial class MainWindow : Window
 
         InitializeComponent();
         Title = WindowTitle;
+        ApplyScale();
         Width = Math.Min(settings.Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(settings.Height, SystemParameters.WorkArea.Height);
         if (settings.Maximized && !privateBrowsing) WindowState = WindowState.Maximized;
@@ -202,13 +203,25 @@ public partial class MainWindow : Window
             Dispatcher.BeginInvoke(ApplyTheme);
     }
 
+    private void ApplyScale()
+    {
+        Ui.Scale = Theme.TextScale();
+        foreach (var part in new FrameworkElement[] { Toolbar, Strip, Home, Screen }) part.Scaled();
+        if (WindowChrome.GetWindowChrome(this) is { } chrome) chrome.CaptionHeight = Toolbar.Height * Ui.Scale;
+        MinWidth = Math.Min(560 * Ui.Scale, SystemParameters.WorkArea.Width);
+        MinHeight = Math.Min(420 * Ui.Scale, SystemParameters.WorkArea.Height);
+    }
+
     private void ApplyTheme()
     {
+        if (Theme.TextScale() != Ui.Scale || Toolbar.LayoutTransform.Value.M11 != Ui.Scale) ApplyScale();
         dark = privateBrowsing || Theme.IsDark(settings.Theme);
         Theme.Apply(Resources, dark);
         Native.UseDarkFrame(this, dark);
         foreach (var tab in tabs) ApplyTheme(tab);
     }
+
+    private double PageZoom => Math.Clamp(settings.Zoom, 0.5, 2);
 
     private void ApplyTheme(Tab tab)
     {

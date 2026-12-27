@@ -199,6 +199,7 @@ public partial class MainWindow
             if (tab.Closed) return null;
             Connect(tab, view.CoreWebView2);
             ApplyTheme(tab);
+            view.ZoomFactor = PageZoom;
             Refresh();
             return view.CoreWebView2;
         }

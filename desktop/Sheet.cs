@@ -43,7 +43,7 @@ internal sealed class Sheet : Window
             CornerRadius = new CornerRadius(owner.WindowState == WindowState.Maximized ? 0 : 8)
         };
         shade.MouseLeftButtonDown += (_, _) => Close();
-        var card = Ui.Raised(body, 20);
+        var card = Ui.Raised(body, 20).Scaled();
         card.Width = 460;
         card.VerticalAlignment = VerticalAlignment.Center;
         card.HorizontalAlignment = HorizontalAlignment.Center;

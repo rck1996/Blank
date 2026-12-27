@@ -86,7 +86,7 @@ The Windows app is written in C# with WPF and Microsoft Edge WebView2, and share
 - **Home.** Search field with suggestions from favorites and history, up to 12 shortcuts (right-click to edit, move or remove) and the protection summary. Going back from the first page of a tab returns here.
 - **Biblioteca.** Favorites, and up to 250 recent pages.
 - **blank.privacy.** Requests blocked so far, protection by site or for everything, and clearing of history, cookies and cache.
-- **Ajustes.** Theme and search engine, including your own blank.search server.
+- **Ajustes.** Theme, page size and search engine, including your own blank.search server. The toolbar and menus follow the text size of Windows.
 - **Ventana privada.** A separate InPrivate session that keeps nothing.
 
 Android and Windows use the same bundled ad and tracker rules and hide selected ad slots. Both refresh the [HaGeZi Multi Light domain list](https://github.com/hagezi/dns-blocklists) every three days when launched with a stale cache. An unavailable feed leaves the validated cache and bundled rules in place. The YouTube rules cover selected ad slots and endpoints; video ads that share the video stream can still appear.

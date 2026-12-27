@@ -15,6 +15,13 @@ internal static class Theme
 
     internal static bool IsDark(string mode) => mode switch { "dark" => true, "light" => false, _ => SystemIsDark() };
 
+    /// <summary>The text size chosen in the accessibility settings of Windows, from 1 to 2.25. Pages follow it by themselves.</summary>
+    internal static double TextScale()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Accessibility");
+        return key?.GetValue("TextScaleFactor") is int percent ? Math.Clamp(percent / 100.0, 1, 2.25) : 1;
+    }
+
     internal static void Apply(ResourceDictionary resources, bool dark)
     {
         bool contrast = SystemParameters.HighContrast;

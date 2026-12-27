@@ -17,7 +17,11 @@ jobs:
         run: |
           Set-DisplayResolution -Width 1600 -Height 900 -Force
           pip install --quiet pywinauto pillow
-          python desktop/tests/smoke.py blank/Blank.Desktop.exe shots
+          python desktop/tests/smoke.py blank/Blank.Desktop.exe shots/text-100
+          $normal = $LASTEXITCODE
+          reg add HKCU\Software\Microsoft\Accessibility /v TextScaleFactor /t REG_DWORD /d 155 /f
+          python desktop/tests/smoke.py blank/Blank.Desktop.exe shots/text-155 1.55
+          exit ($normal + $LASTEXITCODE)
       - uses: actions/upload-artifact@v4
         if: always()
         with:

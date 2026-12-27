@@ -19,7 +19,9 @@ public partial class App : Application
     {
         if (Environments.TryGetValue(privateBrowsing, out var engine) && !engine.IsFaulted) return engine;
         return Environments[privateBrowsing] = CoreWebView2Environment.CreateAsync(
-            userDataFolder: Path.Combine(ProfileFolder, privateBrowsing ? "PrivateWebView2" : "WebView2"));
+            userDataFolder: Path.Combine(ProfileFolder, privateBrowsing ? "PrivateWebView2" : "WebView2"),
+            // The thin scroll bar of Windows 11, which only shows while it is needed.
+            options: new CoreWebView2EnvironmentOptions { ScrollBarStyle = CoreWebView2ScrollbarStyle.FluentOverlay });
     }
 
     protected override void OnStartup(StartupEventArgs e)

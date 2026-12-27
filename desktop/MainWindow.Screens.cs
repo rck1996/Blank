@@ -395,6 +395,16 @@ public partial class MainWindow
             ("Claro", settings.Theme == "light", () => Save(settings with { Theme = "light" })),
             ("Oscuro", settings.Theme == "dark", () => Save(settings with { Theme = "dark" }))));
 
+        var size = Ui.RowContent(Ui.Icon("globe", 18), "Tamaño de las páginas", "La barra y los menús siguen el tamaño de texto de Windows",
+            ZoomControls(PageZoom, 0.5, 2, zoom =>
+            {
+                if (!SaveSettings(settings with { Zoom = zoom })) Toast("No se pudieron guardar los ajustes.");
+                foreach (var tab in tabs) if (tab.View is { } view && tab.Core is not null) view.ZoomFactor = zoom;
+            }));
+        size.Height = 64;
+        size.Margin = new Thickness(4, 10, 4, 0);
+        content.Children.Add(size);
+
         content.Children.Add(Section("Buscador"));
         var engines = new StackPanel();
         foreach (var engine in SearchEngine.All)

@@ -26,13 +26,13 @@ public partial class MainWindow
         ClosePopup();
         if (same) return;
         const double shadow = 24;
-        var surface = Ui.Raised(content);
+        var surface = Ui.Raised(content).Scaled();
         surface.Width = width + shadow * 2;
         var opened = new Popup
         {
             AllowsTransparency = true, StaysOpen = false, Child = surface, PlacementTarget = target ?? Root,
-            Placement = target is null ? PlacementMode.MousePoint : PlacementMode.Bottom, VerticalOffset = -6,
-            HorizontalOffset = target is null || !alignRight ? -shadow : target.ActualWidth - width - shadow
+            Placement = target is null ? PlacementMode.MousePoint : PlacementMode.Bottom, VerticalOffset = -6 * Ui.Scale,
+            HorizontalOffset = (target is null || !alignRight ? -shadow : target.ActualWidth - width - shadow) * Ui.Scale
         };
         popup = opened;
         popupOwner = target;
@@ -83,23 +83,29 @@ public partial class MainWindow
         OpenPopup(menu, items, 268, alignRight: true);
     }
 
-    private static Grid ZoomRow(Microsoft.Web.WebView2.Wpf.WebView2 view)
+    /// <summary>A size with a button on each side of it. Every change is applied at once.</summary>
+    private static StackPanel ZoomControls(double current, double least, double most, Action<double> apply)
     {
         var value = Ui.Text("", 13, weight: 500);
         value.Width = 48;
         value.TextAlignment = TextAlignment.Center;
         void Set(double zoom)
         {
-            view.ZoomFactor = Math.Clamp(Math.Round(zoom, 1), 0.3, 4);
-            value.Text = $"{view.ZoomFactor * 100:0} %";
+            current = Math.Clamp(Math.Round(zoom, 1), least, most);
+            value.Text = $"{current * 100:0} %";
+            apply(current);
         }
-        Set(view.ZoomFactor);
-        var controls = new StackPanel
+        value.Text = $"{current * 100:0} %";
+        return new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Children = { ZoomButton("−", "Reducir", () => Set(view.ZoomFactor - 0.1)), value, ZoomButton("+", "Ampliar", () => Set(view.ZoomFactor + 0.1)) }
+            Children = { ZoomButton("−", "Reducir", () => Set(current - 0.1)), value, ZoomButton("+", "Ampliar", () => Set(current + 0.1)) }
         };
-        var row = Ui.RowContent(Ui.Icon("search", 17), "Tamaño", null, controls);
+    }
+
+    private static Grid ZoomRow(Microsoft.Web.WebView2.Wpf.WebView2 view)
+    {
+        var row = Ui.RowContent(Ui.Icon("search", 17), "Tamaño", null, ZoomControls(view.ZoomFactor, 0.3, 4, zoom => view.ZoomFactor = zoom));
         row.Height = 42;
         row.Margin = new Thickness(14, 0, 6, 0);
         return row;
@@ -189,9 +195,9 @@ public partial class MainWindow
         if (toast is { } previous) previous.IsOpen = false;
         var content = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(18, 0, action is null ? 18 : 8, 0), MinHeight = 44 };
         var label = Ui.Text(text, 13.5, "Bg", 500).OneLine();
-        label.MaxWidth = Math.Max(200, ActualWidth - 260);
+        label.MaxWidth = Math.Max(200, ActualWidth / Ui.Scale - 260);
         content.Children.Add(label);
-        var face = new Border { CornerRadius = new CornerRadius(14), Child = content }.Brush(Border.BackgroundProperty, "Ink");
+        var face = new Border { CornerRadius = new CornerRadius(14), Child = content }.Brush(Border.BackgroundProperty, "Ink").Scaled();
         var opened = new Popup { AllowsTransparency = true, StaysOpen = true, PlacementTarget = Root, Placement = PlacementMode.Relative, Child = face, Focusable = false };
         if (action is not null)
         {

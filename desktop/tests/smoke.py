@@ -1,7 +1,7 @@
 """Drives the published app on Windows the way a person would, with real pages.
 
     pip install pywinauto pillow
-    python desktop/tests/smoke.py <Blank.Desktop.exe> <folder for the screenshots>
+    python desktop/tests/smoke.py <Blank.Desktop.exe> <folder for the screenshots> [text size of Windows, such as 1.55]
 
 It uses its own profile, so it never touches yours.
 """
@@ -11,6 +11,7 @@ from PIL import ImageGrab
 from pywinauto import Desktop, keyboard, mouse
 
 exe, shots = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2])
+scale = float(sys.argv[3]) if len(sys.argv) > 3 else 1
 shots.mkdir(parents=True, exist_ok=True)
 pages = pathlib.Path(__file__).parent / "pages"
 
@@ -102,7 +103,7 @@ keys("{ESC}")
 
 window = titled("Prueba")
 box = window.rectangle()
-page = (box.left + 330, box.top + 230)
+page = (int(box.left + 330 * scale), int(box.top + 230 * scale))
 mouse.click(coords=page)
 wait("link opens a tab that knows its opener", lambda: titled("Abierta con enlace"))
 wait("tab strip appears", lambda: control("Prueba bloqueado", "Button"))
@@ -151,6 +152,13 @@ click("blank.privacy")
 shot("12-privacy-dark")
 keys("{ESC}")
 
+click("Menú")
+click("Ajustes")
+click("Ampliar")
+wait("page size changes", lambda: control("110 %", "Text"))
+keys("{ESC}")
+shot("12-page-110")
+
 keys("^+n")
 wait("private window opens", lambda: titled("Privada"))
 time.sleep(2)
@@ -175,7 +183,7 @@ wait("favorite was remembered", lambda: control("Quitar de favoritos", "Button")
 shot("15-second-start")
 app.terminate()
 
-summary = f"{len(failures)} failures {failures} | " + " | ".join(timings)
+summary = f"text {scale:.0%}: {len(failures)} failures {failures} | " + " | ".join(timings)
 # GitHub shows this line on the run's page.
 print(f"::{'error' if failures else 'notice'}::{summary}")
 sys.exit(bool(failures))
