@@ -57,11 +57,13 @@ blank.widget({
     const failed = results.filter((r) => r.error);
     if (failed.length === results.length) throw failed[0].error;
     const limit = { small: 3, medium: 4, large: 10 }[blank.size];
-    // One site that publishes all the time should not hide the others.
-    const share = Math.ceil(limit / (results.length - failed.length)) + 1;
-    const items = results.flatMap((r) => (r.list || []).slice(0, share))
-      .sort((a, b) => (b.date || 0) - (a.date || 0))
-      .slice(0, limit)
+    const newest = (a, b) => (b.date || 0) - (a.date || 0);
+    const lists = results.filter((r) => r.list).map((r) => r.list.slice().sort(newest));
+    // The latest of each site comes first, so that one that publishes all the time does not hide the others.
+    const first = lists.flatMap((list) => list.slice(0, 1)).sort(newest);
+    const rest = lists.flatMap((list) => list.slice(1)).sort(newest);
+    const items = first.concat(rest).slice(0, limit)
+      .sort(newest)
       .map((story) => ({ title: story.title, detail: story.source + (story.date ? ' · ' + blank.ago(story.date) : ''), url: story.url }));
     const components = [blank.ui.list(items)];
     if (failed.length) components.push(blank.ui.caption('Sin respuesta de ' + failed.map((r) => new URL(link(r.line)).hostname).join(', ')));
