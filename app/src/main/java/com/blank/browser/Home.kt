@@ -48,6 +48,17 @@ internal fun BrowserActivity.home() {
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(28) })
     }
     page.addView(shortcutGrid(), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(32) })
+    page.addView(listRow(
+        R.drawable.ic_search,
+        "blank.search",
+        "Web, Wikipedia y enlaces guardados",
+        trailing = icon(R.drawable.ic_chevron_right, palette.muted)
+    ) {
+        startActivity(android.content.Intent(this, BlankSearchActivity::class.java))
+    }.apply {
+        background = pressable(shape(palette.surface, 18), 18)
+        setPadding(dp(16), dp(8), dp(12), dp(8))
+    }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(16) })
     page.addView(row().apply {
         background = pressable(shape(palette.surface))
         setPadding(dp(16), dp(14), dp(16), dp(14))
@@ -59,7 +70,7 @@ internal fun BrowserActivity.home() {
         texts.addView(label(if (shieldOn) "Protección activa" else "Protección desactivada", 15f))
         texts.addView(label("Anuncios y rastreadores bloqueados", 12f, palette.muted))
         addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
-        addView(label(java.text.NumberFormat.getIntegerInstance().format(blockedTotal.get()), 24f, weight = 600)
+        addView(label(number(blockedTotal.get()), 24f, weight = 600)
             .apply { gravity = Gravity.END }, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(12) })
     }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(24) })
 

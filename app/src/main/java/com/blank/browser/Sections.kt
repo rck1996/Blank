@@ -194,7 +194,7 @@ internal fun BrowserActivity.library(showHistory: Boolean = prefs.getBoolean("li
 internal fun BrowserActivity.privacy() {
     setScreen(Screen.PRIVACY, sectionPage("privacy", "Lo que blank. bloquea y lo que recuerda", ::closeSection) { page ->
         page.addView(card {
-            addView(label(blockedTotal.get().toString(), 48f, weight = 600).apply { includeFontPadding = false })
+            addView(label(number(blockedTotal.get()), 48f, weight = 600).apply { includeFontPadding = false })
             addView(label("anuncios y rastreadores bloqueados", 14f, palette.muted).apply { setPadding(0, dp(4), 0, 0) })
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(24); bottomMargin = dp(12) })
         page.addView(switchRow("Protección", "Bloquea anuncios y rastreo, y quita los huecos que dejan", shieldOn) { on ->

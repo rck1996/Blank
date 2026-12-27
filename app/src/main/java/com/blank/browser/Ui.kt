@@ -46,6 +46,19 @@ internal class Palette(val dark: Boolean) {
     val orange = 0xffe45d32.toInt()
 }
 
+/** "light", "dark" or "system". Versions before 0.16 stored a boolean. */
+internal fun themeMode(prefs: SharedPreferences): String = prefs.getString("theme", null) ?: when {
+    !prefs.contains("dark") -> "system"
+    prefs.getBoolean("dark", false) -> "dark"
+    else -> "light"
+}
+
+internal fun Context.usesDarkTheme(prefs: SharedPreferences) = when (themeMode(prefs)) {
+    "dark" -> true
+    "light" -> false
+    else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+}
+
 /** Shared design system: type, surfaces, icons and sheets for every blank. screen. */
 abstract class BlankActivity : Activity() {
     internal val prefs: SharedPreferences by lazy { getSharedPreferences("blank", MODE_PRIVATE) }
@@ -54,20 +67,10 @@ abstract class BlankActivity : Activity() {
     private val medium: Typeface by lazy { resources.getFont(R.font.figtree_medium) }
     internal val semibold: Typeface by lazy { resources.getFont(R.font.figtree_semibold) }
 
-    /** "light", "dark" or "system". Versions before 0.16 stored a boolean. */
-    internal val themeMode: String
-        get() = prefs.getString("theme", null) ?: when {
-            !prefs.contains("dark") -> "system"
-            prefs.getBoolean("dark", false) -> "dark"
-            else -> "light"
-        }
+    internal val themeMode: String get() = themeMode(prefs)
 
     internal fun loadPalette() {
-        val dark = when (themeMode) {
-            "dark" -> true
-            "light" -> false
-            else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        }
+        val dark = usesDarkTheme(prefs)
         palette = Palette(dark)
         setTheme(if (dark) R.style.Blank_Dark else R.style.Blank_Light)
     }
@@ -201,6 +204,8 @@ abstract class BlankActivity : Activity() {
         setPadding(dp(16), dp(12), dp(16), dp(12))
     }
 
+    internal fun number(value: Long): String = java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("es-CL")).format(value)
+
     internal fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     internal fun hideKeyboard() {
@@ -215,7 +220,7 @@ abstract class BlankActivity : Activity() {
         iconRes?.let { addView(icon(it, tint), LinearLayout.LayoutParams(dp(24), dp(24)).apply { rightMargin = dp(16) }) }
         val texts = column()
         texts.addView(oneLine(label(name, 15f, tint)))
-        detail?.let { texts.addView(oneLine(label(it, 12f, palette.muted))) }
+        detail?.let { texts.addView(label(it, 12f, palette.muted).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }) }
         addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
         trailing?.let { addView(it) }
         run?.let { action ->

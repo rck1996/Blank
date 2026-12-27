@@ -21,7 +21,7 @@ Functional minimalism, lowercase typography, generous space, neutral surfaces an
 - The dark theme uses the same neutrals inverted. Orange never changes.
 - `Ui.kt` holds the palette, type and shared components. Screens should not define their own colors.
 
-## Alpha 0.16
+## Alpha 0.17
 
 | Section | What it does |
 | --- | --- |
@@ -29,10 +29,10 @@ Functional minimalism, lowercase typography, generous space, neutral surfaces an
 | **blank.home** | Editable shortcuts, widgets and notes |
 | **blank.studio** | JavaScript editor with the same runtime as installed widgets, console and live preview |
 | **blank.extensions** | Local catalog, permissions and per-site scripts |
-| **blank.privacy** | Ad and tracker blocking by domain and endpoint, per-site exceptions, https only, data clearing |
+| **blank.privacy** | Ad and tracker blocking by domain and endpoint, per-site exceptions, EasyList element hiding, YouTube ad break removal, https only, data clearing |
 
 Bookmarks and history stay on the device. The search engine and theme can be changed in settings.
-To use Blank.search on Android, select `blank.search` under **Ajustes → Buscador** and enter the HTTPS address of an instance reachable from your device.
+**blank.search** is built into the Android browser. Open it from the home screen or main menu for Wikipedia and saved links. Configure a reachable HTTPS instance under **Ajustes → Buscador** to show Blank.search results inside the app. With no instance configured, web searches use Blank's selected search engine in the browser.
 
 ## Extensions
 
@@ -84,9 +84,11 @@ The first Windows version uses WinForms and Microsoft Edge WebView2. Its start s
 
 Open **Biblioteca** to filter, open or remove pages in **Favoritos** and **Historial**. Save a loaded page with the star in the address bar. Blank stores favorites and up to 250 distinct recent pages in the local Windows profile.
 
-Android and Windows use the same bundled ad and tracker rules and hide selected ad slots. On Windows, **Protección** shows the current page's blocked request count and lets you change protection for that site or the browser. Android offers per-site controls in the shield menu and a global switch in **blank.privacy**.
+Android and Windows use the same bundled ad and tracker rules. Windows hides selected ad slots; Android uses EasyList for that. On Windows, **Protección** shows the current page's blocked request count and lets you change protection for that site or the browser. Android offers per-site controls in the shield menu and a global switch in **blank.privacy**.
 
 Both browsers refresh the [HaGeZi Multi Light domain list](https://github.com/hagezi/dns-blocklists) every three days when launched with a stale cache. An unavailable feed leaves the validated cache and bundled rules in place. The YouTube rules cover selected ad slots and endpoints; video ads that share the video stream can still appear.
+
+On Android, element hiding rules come from [EasyList](https://easylist.to) by The EasyList authors, used under [CC BY-SA 3.0 or later](https://creativecommons.org/licenses/by-sa/3.0/). The phone downloads the list from easylist.to every four days and keeps only the hiding rules; `cosmetics.txt` covers the time before the first download. `Cosmetics.kt` parses them, `PageCleaner.kt` applies them, and `youtube.js` removes ad breaks from YouTube's player data. The last one depends on how YouTube works today and may stop working when it changes.
 
 Use **Privada** on Windows to open an isolated InPrivate window. Camera, microphone and approximate location requests in the regular Windows browser are prompted per HTTPS origin for one request. The download workflow asks where to save the file.
 

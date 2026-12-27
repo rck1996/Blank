@@ -87,7 +87,7 @@ private fun BrowserActivity.importBackup() {
         }
         val rules = sanitizeScripts(JSONObject(data.optString("site_rules", "{}")), 300)
         val flags = flagKeys.filter(data::has).associateWith(data::getBoolean)
-        confirm("¿Restaurar copia de Blank?",
+        confirm("¿Restaurar copia de blank.?",
             "Se reemplazarán los elementos incluidos. Al restaurar widgets se borran sus datos y credenciales anteriores. Los widgets y scripts de sitios restaurados requerirán activación.",
             "Restaurar") {
             val edit = prefs.edit()

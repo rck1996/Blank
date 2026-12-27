@@ -43,6 +43,9 @@ internal fun BrowserActivity.mainMenu() {
             }
         }
         item(R.drawable.ic_plus, "Nueva pestaña") { newTab() }
+        item(R.drawable.ic_search, "blank.search") {
+            startActivity(android.content.Intent(this, BlankSearchActivity::class.java))
+        }
         item(R.drawable.ic_shield, "Navegación privada") {
             startActivity(android.content.Intent(this, PrivateActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         }
