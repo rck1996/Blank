@@ -59,9 +59,9 @@ internal sealed class AdShield
     internal Cosmetics Cosmetics => Volatile.Read(ref cosmetics) ?? bundled.Result.Cosmetics;
 
     /// <summary>Runs before the code of every page, and only does something on YouTube.</summary>
-    internal string? YouTubeScript => !Enabled ? null :
+    internal string? YouTubeScript(bool fast) => !Enabled ? null :
         @"if (/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) " + bundled.Result.YouTubeScript +
-        "(" + JsonSerializer.Serialize(preferences.Exceptions, ProfileJson.Default.StringArray) + ");";
+        "(" + JsonSerializer.Serialize(preferences.Exceptions, ProfileJson.Default.StringArray) + (fast ? ",true);" : ",false);");
 
     internal AdShield(string profile, bool privateBrowsing = false)
     {

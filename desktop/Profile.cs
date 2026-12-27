@@ -34,7 +34,7 @@ internal sealed record Shortcut(string Title, string Url)
 
 /// <summary>Theme is "system", "light" or "dark", as on Android.</summary>
 internal sealed record Settings(string Theme = "system", string Engine = "duckduckgo", long Blocked = 0, double Zoom = 1,
-    double Width = 0, double Height = 0, bool Maximized = false, bool Restore = true, bool AskDownloads = false)
+    double Width = 0, double Height = 0, bool Maximized = false, bool Restore = true, bool AskDownloads = false, bool FastVideo = false)
 {
     internal static Settings Load(string path)
     {

@@ -522,7 +522,7 @@ public partial class MainWindow
     {
         if (tab.VideoScript is { } old) core.RemoveScriptToExecuteOnDocumentCreated(old);
         tab.VideoScript = null;
-        if (shield.YouTubeScript is { } script) tab.VideoScript = await core.AddScriptToExecuteOnDocumentCreatedAsync(script);
+        if (shield.YouTubeScript(settings.FastVideo) is { } script) tab.VideoScript = await core.AddScriptToExecuteOnDocumentCreatedAsync(script);
     }
 
     private async void RecordVisit(LibraryEntry entry)
