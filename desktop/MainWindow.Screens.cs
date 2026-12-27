@@ -332,11 +332,6 @@ public partial class MainWindow
         protection.Height = 64;
         protection.Margin = new Thickness(4, 14, 4, 0);
         content.Children.Add(protection);
-        var fast = Ui.RowContent(Ui.Icon("circle-play", 18), "Inicio rápido en YouTube", "En prueba. Evita la espera antes de algunos vídeos. Desactívalo si alguno no carga",
-            Switch("Inicio rápido en YouTube", settings.FastVideo, on => ChangeProtection(() => SaveSettings(settings with { FastVideo = on }))));
-        fast.Height = 64;
-        fast.Margin = new Thickness(4, 0, 4, 0);
-        content.Children.Add(fast);
         content.Children.Add(Fact("rotate-cw", "Rastreadores y anuncios", ListDate(shield.DomainsUpdatedAt)));
         content.Children.Add(Fact("rotate-cw", "Huecos de anuncios", "EasyList. " + ListDate(shield.HidingUpdatedAt)));
 
