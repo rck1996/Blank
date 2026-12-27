@@ -212,8 +212,7 @@ public partial class MainWindow : Window
 
     private void ApplyTheme(Tab tab)
     {
-        if (tab.View is null || tab.Core is not { } core) return;
-        tab.View.DefaultBackgroundColor = Theme.PageBackground(dark);
+        if (tab.Core is not { } core) return;
         core.Profile.PreferredColorScheme = privateBrowsing || settings.Theme == "system" ? CoreWebView2PreferredColorScheme.Auto
             : dark ? CoreWebView2PreferredColorScheme.Dark : CoreWebView2PreferredColorScheme.Light;
     }

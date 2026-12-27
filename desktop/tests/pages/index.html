@@ -3,6 +3,6 @@
 <h1>Página de prueba</h1><a id="open" href="opened.html" target="_blank" rel="opener">Abrir en otra pestaña</a>
 <p id="ad">…</p>
 <script>
-fetch('https://ad.doubleclick.net/test.js').then(r => r.status, () => 'error')
+fetch('https://ad.doubleclick.net/test.js').then(r => 'abierto ' + r.status, () => 'bloqueado')
   .then(status => { document.getElementById('ad').textContent = 'anuncio: ' + status; document.title = 'Prueba ' + status; });
 </script></html>

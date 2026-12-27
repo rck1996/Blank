@@ -80,15 +80,32 @@ GitHub Actions signs APKs with the key in the `BLANK_KEYSTORE` repository secret
 
 ## Windows desktop
 
-The first Windows version uses WinForms and Microsoft Edge WebView2. Its start screen includes a search field, the active search engine and editable shortcuts. Use **Añadir** to save a site, or right-click a shortcut to edit, reorder or remove it. The navigation bar provides an address field, back and forward navigation, reload and a return to the start screen. It runs in a single window with one page at a time and stores its browser profile in `%LOCALAPPDATA%\Blank\WebView2`.
+The Windows app is written in C# with WPF and Microsoft Edge WebView2, and shares the look, icons and type of the Android app, with a light and a dark theme.
 
-Open **Biblioteca** to filter, open or remove pages in **Favoritos** and **Historial**. Save a loaded page with the star in the address bar. Blank stores favorites and up to 250 distinct recent pages in the local Windows profile.
+- **Tabs.** The strip only appears with two or more. Links that ask for a new window open in a tab next to the current one, and tabs left alone for five minutes go to sleep.
+- **Home.** Search field with suggestions from favorites and history, up to 12 shortcuts (right-click to edit, move or remove) and the protection summary. Going back from the first page of a tab returns here.
+- **Biblioteca.** Favorites, and up to 250 recent pages.
+- **blank.privacy.** Requests blocked so far, protection by site or for everything, and clearing of history, cookies and cache.
+- **Ajustes.** Theme and search engine, including your own blank.search server.
+- **Ventana privada.** A separate InPrivate session that keeps nothing.
 
-Android and Windows use the same bundled ad and tracker rules and hide selected ad slots. On Windows, **Protección** shows the current page's blocked request count and lets you change protection for that site or the browser. Android offers per-site controls in the shield menu and a global switch in **blank.privacy**.
+Android and Windows use the same bundled ad and tracker rules and hide selected ad slots. Both refresh the [HaGeZi Multi Light domain list](https://github.com/hagezi/dns-blocklists) every three days when launched with a stale cache. An unavailable feed leaves the validated cache and bundled rules in place. The YouTube rules cover selected ad slots and endpoints; video ads that share the video stream can still appear.
 
-Both browsers refresh the [HaGeZi Multi Light domain list](https://github.com/hagezi/dns-blocklists) every three days when launched with a stale cache. An unavailable feed leaves the validated cache and bundled rules in place. The YouTube rules cover selected ad slots and endpoints; video ads that share the video stream can still appear.
+Camera, microphone and location requests are asked per HTTPS site, for one request. Downloads ask where to save the file. The profile stays in `%LOCALAPPDATA%\Blank`; set `BLANK_PROFILE` to another folder to try the app without touching it.
 
-Use **Privada** on Windows to open an isolated InPrivate window. Camera, microphone and approximate location requests in the regular Windows browser are prompted per HTTPS origin for one request. The download workflow asks where to save the file.
+| Keys | Action |
+| --- | --- |
+| Ctrl+T, Ctrl+W, Ctrl+Shift+T | New tab, close it, reopen it |
+| Ctrl+Tab, Ctrl+1 to 9 | Change tab |
+| Ctrl+L, Ctrl+D, Ctrl+H | Address, favorite, history |
+| Alt+Left, Alt+Right, Alt+Home | Back, forward, home |
+| Ctrl+Shift+N, F11 | Private window, full screen |
+
+Every push that changes the app runs [Windows desktop](https://github.com/rck1996/Blank/actions/workflows/desktop.yml), which uses it on Windows with real pages and leaves the build as the `blank-windows-alpha` artifact. It needs no .NET installation: extract the ZIP and open `Blank.Desktop.exe`. To run it from the source, with the .NET 10 SDK:
+
+```powershell
+dotnet run --project desktop
+```
 
 ## Android privacy and portability
 
@@ -97,21 +114,13 @@ Use **Privada** on Windows to open an isolated InPrivate window. Camera, microph
 - The home screen supports up to eight widgets. Their menus can reorder them and grant a supported public HTTPS API to each widget. Studio previews stay offline.
 - The site menu can revoke remembered camera, microphone and approximate-location grants. Generated `blob:` downloads up to 16 MB and `data:` URLs up to 250,000 characters can be saved through Android's file picker.
 
-With the .NET 10 SDK and the Microsoft Edge WebView2 Runtime installed, run from the repository root:
-
-```powershell
-dotnet run --project desktop
-```
-
-Open **Buscador** and enter `http://127.0.0.1:8000` to use a locally running Blank.search instance. HTTPS endpoints are also supported. An empty setting selects DuckDuckGo. Use **Ctrl+L** to focus the address bar and **F5** to reload.
-
 ## Roadmap
 
 - Expand the supported public APIs for extensions.
 - Expand graphical components and widget layouts.
 - Add background notifications and native artifact downloads.
 - Validate security, performance and Android functionality.
-- Add tabs and a compatible extension API to the Windows version.
+- Bring widgets, blank.studio and blank.extensions to Windows.
 
 ## Status
 

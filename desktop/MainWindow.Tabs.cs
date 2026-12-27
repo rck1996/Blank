@@ -258,7 +258,12 @@ public partial class MainWindow
             if (tab.Loaded is not null) tab.Loaded = source;
             if (tab == current) Refresh();
         };
-        core.ContentLoading += (_, _) => HideAdSlots(tab, core);
+        core.ContentLoading += (_, _) =>
+        {
+            // From here on the page paints. One that sets no background expects white, also in the dark theme.
+            if (tab.Address is not null && tab.View is { } view) view.DefaultBackgroundColor = System.Drawing.Color.White;
+            HideAdSlots(tab, core);
+        };
         core.DOMContentLoaded += (_, _) => HideAdSlots(tab, core);
         core.NavigationCompleted += (_, e) =>
         {
@@ -353,18 +358,10 @@ public partial class MainWindow
 
     // Protection
 
-    /// <summary>Only kinds of request that carry ads or trackers stop to be checked. Styles and fonts go straight through.</summary>
     private void WatchRequests(Tab tab, CoreWebView2 core)
     {
-        foreach (var kind in new[]
-        {
-            CoreWebView2WebResourceContext.Document, CoreWebView2WebResourceContext.Script, CoreWebView2WebResourceContext.Image,
-            CoreWebView2WebResourceContext.XmlHttpRequest, CoreWebView2WebResourceContext.Fetch, CoreWebView2WebResourceContext.Media,
-            CoreWebView2WebResourceContext.Ping, CoreWebView2WebResourceContext.EventSource, CoreWebView2WebResourceContext.Websocket,
-            CoreWebView2WebResourceContext.Other
-        })
-            core.AddWebResourceRequestedFilter("*", kind, CoreWebView2WebResourceRequestSourceKinds.All);
-
+        // One filter for everything: with a separate filter for each kind, WebView2 stops raising the event.
+        core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
         core.WebResourceRequested += (_, e) =>
         {
             if (tab.Address is not { } top || !shield.Enabled || !Address.TryWebUri(e.Request.Uri, out var resource)) return;
@@ -413,7 +410,7 @@ public partial class MainWindow
 
     // Tab strip
 
-    private sealed record TabFace(FlatButton Button, Image Image, TextBlock Letter, TextBlock Name, FlatButton Close);
+    private sealed record TabFace(FlatButton Button, Image Image, Desktop.Icon House, TextBlock Letter, TextBlock Name, FlatButton Close);
     private readonly Dictionary<Tab, TabFace> faces = [];
 
     private void RefreshTabs()
@@ -442,7 +439,8 @@ public partial class MainWindow
             face.Name.Text = name;
             face.Name.Brush(TextBlock.ForegroundProperty, tab == current ? "Ink" : "Muted");
             face.Image.Source = tab.AtHome ? null : tab.Icon;
-            face.Letter.Text = face.Image.Source is null ? name[..1].ToUpperInvariant() : "";
+            face.House.Visibility = tab.AtHome ? Visibility.Visible : Visibility.Collapsed;
+            face.Letter.Text = !tab.AtHome && tab.Icon is null ? name[..1].ToUpperInvariant() : "";
             face.Button.Named(name).ToolTip = name;
             if (tab == current) face.Button.Brush(BackgroundProperty, "Surface");
             else face.Button.Background = System.Windows.Media.Brushes.Transparent;
@@ -455,6 +453,7 @@ public partial class MainWindow
         System.Windows.Media.RenderOptions.SetBitmapScalingMode(image, System.Windows.Media.BitmapScalingMode.HighQuality);
         var letter = Ui.Text("", 12, "Muted", 600);
         letter.HorizontalAlignment = HorizontalAlignment.Center;
+        var house = Ui.Icon("house", 15, "Muted");
         var name = Ui.Text("", 13).OneLine();
         name.Margin = new Thickness(9, 0, 4, 0);
         var close = Ui.IconButton("x", "Cerrar pestaña", () => CloseTab(tab), 22, 13);
@@ -465,7 +464,7 @@ public partial class MainWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Add(new Grid { Children = { letter, image } });
+        grid.Add(new Grid { Children = { letter, house, image } });
         grid.Add(name, column: 1);
         grid.Add(close, column: 2);
         var button = new FlatButton
@@ -503,6 +502,6 @@ public partial class MainWindow
                 Strip.Children.Insert(position, other);
             }
         };
-        return new(button, image, letter, name, close);
+        return new(button, image, house, letter, name, close);
     }
 }

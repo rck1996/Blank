@@ -19,6 +19,7 @@
   <!-- Published builds are compiled ahead of time, so the window opens without waiting for the JIT. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">
     <PublishReadyToRun>true</PublishReadyToRun>
+    <PublishReadyToRunComposite Condition="'$(SelfContained)' == 'true'">true</PublishReadyToRunComposite>
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
