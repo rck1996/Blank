@@ -362,6 +362,8 @@ class BrowserActivity : BlankActivity() {
         tabs.removeAt(index)
         if (current === tab) current = tabs.getOrNull(index) ?: tabs.lastOrNull()
         tab.destroy()
+        // Without this, a closed tab returns if Android stops the app before it is paused.
+        saveTabs()
         refreshChrome()
     }
 
