@@ -39,12 +39,7 @@ internal fun BrowserActivity.mainMenu() {
                 tab.reload()
             }
             panel.addView(quick)
-            item(R.drawable.ic_house, "Añadir a blank.home") {
-                if (shortcuts.contains(url)) return@item toast("Ya está en tus accesos")
-                if (shortcuts.all().size >= MAX_SHORTCUTS) return@item toast("Máximo de $MAX_SHORTCUTS accesos")
-                shortcuts.append(Link(tab.name, url))
-                toast("Añadida a tus accesos")
-            }
+            item(R.drawable.ic_house, "Añadir a blank.home") { followPage(tab, url) }
         }
         item(R.drawable.ic_plus, "Nueva pestaña") { newTab() }
         item(R.drawable.ic_search, "blank.search") {
@@ -60,6 +55,13 @@ internal fun BrowserActivity.mainMenu() {
         item(R.drawable.ic_shield, "blank.privacy") { privacy() }
         item(R.drawable.ic_settings, "Ajustes") { settings() }
     }
+}
+
+internal fun BrowserActivity.addShortcut(name: String, url: String) {
+    if (shortcuts.contains(url)) return toast("Ya está en tus accesos")
+    if (shortcuts.all().size >= MAX_SHORTCUTS) return toast("Máximo de $MAX_SHORTCUTS accesos")
+    shortcuts.append(Link(name, url))
+    toast("Añadida a tus accesos")
 }
 
 /** What the shield is doing on the current page. */

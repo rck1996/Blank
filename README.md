@@ -21,15 +21,15 @@ Functional minimalism, lowercase typography, generous space, neutral surfaces an
 - The dark theme uses the same neutrals inverted. Orange never changes.
 - `Ui.kt` holds the palette, type and shared components. Screens should not define their own colors.
 
-## Alpha 0.17
+## Alpha 0.18
 
 | Section | What it does |
 | --- | --- |
-| **blank.** | Tabs with previews, address suggestions, find in page, desktop mode, downloads, uploads, fullscreen video, link menus |
-| **blank.home** | Editable shortcuts, widgets and notes |
+| **blank.** | Tabs with previews, address suggestions, find in page, desktop mode, downloads, uploads, fullscreen video, link menus, reading view, text size, saving links shared from other apps |
+| **blank.home** | Editable shortcuts and widgets that can be dragged into place: YouTube channels, news, prices and pages that change, GitHub, the Chilean peso and notes |
 | **blank.studio** | JavaScript editor with the same runtime as installed widgets, console and live preview |
 | **blank.extensions** | Local catalog, permissions and per-site scripts |
-| **blank.privacy** | Ad and tracker blocking by domain and endpoint, per-site exceptions, EasyList element hiding, YouTube ad break removal, https only, data clearing |
+| **blank.privacy** | Ad and tracker blocking by domain and endpoint, per-site exceptions, EasyList element hiding, YouTube ad break removal, optional quick start on YouTube, https only, data clearing |
 
 Bookmarks and history stay on the device. The search engine and theme can be changed in settings.
 **blank.search** is built into the Android browser. Open it from the home screen or main menu for Wikipedia and saved links. Configure a reachable HTTPS instance under **Ajustes → Buscador** to show Blank.search results inside the app. With no instance configured, web searches use Blank's selected search engine in the browser.
@@ -60,13 +60,13 @@ blank.widget({
 
 `blank.ui.list(items)` draws compact rows of `{ title, detail, status, url }`. Statuses such as `success`, `failure` and `in_progress` become icons, and rows with an https `url` open it. Returning an array of those objects does the same.
 
-The runtime also exposes `blank.ui.toggle`, `blank.ui.chart`, `blank.ui.list`, `blank.storage.get/set` and restricted `blank.fetch`. Installed widgets can be granted one supported read-only API: GitHub Actions, Open-Meteo forecasts or English Wikipedia. In Studio, storage is temporary and there is no network.
+The runtime also exposes `blank.ui.toggle`, `blank.ui.chart`, `blank.ui.list`, `blank.storage.get/set` and restricted `blank.fetch`. Installed widgets can be granted read-only access to one service. In Studio, storage is temporary and there is no network. [docs/widgets.md](docs/widgets.md) has the whole format, which Android and Windows share.
 
 ## Download
 
 [Android APK builds — GitHub Actions](https://github.com/rck1996/Blank/actions)
 
-Select a successful Android APK workflow and download the `blank-android-alpha` artifact. Extract the ZIP and install the APK on Android 10 or newer.
+Select a successful Android APK workflow and download the `blank-android-alpha` artifact. Extract the ZIP and install the APK on Android 10 or newer. `blank-android-debug` is the same app with WebView debugging.
 
 ## Development
 
@@ -74,7 +74,7 @@ Select a successful Android APK workflow and download the `blank-android-alpha` 
 - Android SDK 35; minimum SDK 29.
 - Main development branch: `main`.
 
-Build with Android Studio or run `gradle testDebugUnitTest assembleDebug` using a compatible Gradle installation.
+Build with Android Studio or run `gradle testDebugUnitTest assembleRelease` using a compatible Gradle installation.
 
 GitHub Actions signs APKs with the key in the `BLANK_KEYSTORE` repository secret (a base64 keystore). Without it, builds still work but cannot be installed over a previous version.
 

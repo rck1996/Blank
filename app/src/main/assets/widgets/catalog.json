@@ -2,137 +2,171 @@
  "version": 3,
  "widgets": [
   {
-   "id": "weather",
-   "name": "Clima",
-   "detail": "Ahora, las próximas horas y la semana",
-   "icon": "cloud-sun",
+   "id": "youtube",
+   "name": "YouTube",
+   "detail": "Los vídeos nuevos de tus canales, sin cuenta ni recomendaciones",
+   "icon": "circle-play",
    "size": "medium",
    "interval": 900,
-   "host": "api.open-meteo.com",
+   "host": "www.youtube.com",
    "preview": {
     "components": [
      {
-      "type": "row",
+      "type": "list",
       "items": [
        {
-        "type": "value",
-        "text": "21°",
-        "caption": "Santiago"
+        "title": "Una casa de madera junto al lago",
+        "detail": "Taller Sur · hace 2 h",
+        "image": "https://i.ytimg.com/",
+        "fresh": true
        },
        {
-        "type": "icon",
-        "name": "cloud-sun",
-        "size": "large"
+        "title": "Pan de masa madre, paso a paso",
+        "detail": "Cocina lenta · hace 1 día",
+        "image": "https://i.ytimg.com/"
        }
-      ]
-     },
-     {
-      "type": "caption",
-      "text": "Algo nublado · máx. 28°, mín. 13°"
-     },
-     {
-      "type": "chart",
-      "style": "line",
-      "text": "Próximas 12 horas",
-      "unit": "°",
-      "values": [
-       21,
-       23,
-       25,
-       27,
-       28,
-       28,
-       26,
-       23,
-       20,
-       18,
-       17,
-       16,
-       15
-      ],
-      "labels": [
-       "12 h",
-       "13 h",
-       "14 h",
-       "15 h",
-       "16 h",
-       "17 h",
-       "18 h",
-       "19 h",
-       "20 h",
-       "21 h",
-       "22 h",
-       "23 h",
-       "00 h"
       ]
      }
     ]
    }
   },
   {
-   "id": "tasks",
-   "name": "Tareas",
-   "detail": "Una lista corta para hoy",
-   "icon": "check",
+   "id": "news",
+   "name": "Noticias",
+   "detail": "Los titulares de las webs que elijas, por orden de llegada",
+   "icon": "newspaper",
+   "size": "medium",
+   "interval": 900,
+   "host": "*",
+   "preview": {
+    "components": [
+     {
+      "type": "list",
+      "items": [
+       {
+        "title": "El telescopio del norte estrena su primera imagen",
+        "detail": "Ciencia al día · hace 12 min"
+       },
+       {
+        "title": "Diez rutas cortas para este verano",
+        "detail": "A pie · hace 1 h"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "watch",
+   "name": "Seguimiento",
+   "detail": "Te dice si baja un precio o cambia una página",
+   "icon": "eye",
+   "size": "medium",
+   "interval": 1800,
+   "host": "*",
+   "preview": {
+    "components": [
+     {
+      "type": "list",
+      "items": [
+       {
+        "title": "Audífonos inalámbricos",
+        "detail": "Bajó de $59.990 hace 3 h",
+        "value": "$44.990",
+        "fresh": true
+       },
+       {
+        "title": "Fechas de matrícula",
+        "detail": "Sin cambios desde hace 6 días"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "github",
+   "name": "GitHub",
+   "detail": "Pull requests abiertas y cómo va cada compilación",
+   "icon": "git-pull-request",
+   "size": "medium",
+   "interval": 600,
+   "host": "api.github.com",
+   "preview": {
+    "components": [
+     {
+      "type": "caption",
+      "text": "usuario/proyecto · 2 PR abiertas"
+     },
+     {
+      "type": "list",
+      "items": [
+       {
+        "title": "Mejorar la búsqueda",
+        "detail": "#12 · hace 20 min",
+        "icon": "git-pull-request"
+       },
+       {
+        "title": "Mejorar la búsqueda",
+        "detail": "busqueda · hace 18 min",
+        "status": "success"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "indicators",
+   "name": "Dólar, euro y UF",
+   "detail": "El valor de hoy en Chile y su último mes",
+   "icon": "trending-up",
+   "size": "medium",
+   "interval": 3600,
+   "host": "mindicador.cl",
+   "preview": {
+    "components": [
+     {
+      "type": "value",
+      "text": "$950,40",
+      "caption": "Dólar · ejemplo"
+     },
+     {
+      "type": "chart",
+      "style": "line",
+      "text": "Último mes",
+      "values": [
+       931,
+       934,
+       930,
+       936,
+       941,
+       939,
+       944,
+       942,
+       947,
+       946,
+       950.4
+      ],
+      "labels": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "notes",
+   "name": "Notas",
+   "detail": "Un lugar para escribir, siempre a mano",
+   "icon": "bookmark",
    "size": "medium",
    "interval": 0,
    "host": "",
    "preview": {
     "components": [
      {
-      "type": "progress",
-      "text": "1 de 3 hechas",
-      "value": 33
-     },
-     {
-      "type": "checklist",
-      "id": "done",
-      "items": [
-       {
-        "id": "1",
-        "text": "Comprar pan",
-        "done": true
-       },
-       {
-        "id": "2",
-        "text": "Llamar a Ana",
-        "done": false
-       },
-       {
-        "id": "3",
-        "text": "Enviar el informe",
-        "done": false
-       }
-      ]
-     }
-    ]
-   }
-  },
-  {
-   "id": "focus",
-   "name": "Enfoque",
-   "detail": "Temporizador de trabajo y pausa",
-   "icon": "timer",
-   "size": "small",
-   "interval": 1,
-   "host": "",
-   "preview": {
-    "components": [
-     {
-      "type": "ring",
-      "value": 38,
-      "text": "15:24",
-      "caption": "enfoque"
-     },
-     {
-      "type": "row",
-      "items": [
-       {
-        "type": "button",
-        "text": "Pausar",
-        "id": "toggle"
-       }
-      ]
+      "type": "note",
+      "id": "text",
+      "text": "Ideas para el sábado:\nmercado, cine, llamar a mamá"
      }
     ]
    }
@@ -145,18 +179,7 @@
    "size": "small",
    "interval": 1,
    "host": "",
-   "preview": {
-    "components": [
-     {
-      "type": "value",
-      "text": "18:42"
-     },
-     {
-      "type": "caption",
-      "text": "domingo, 27 de diciembre"
-     }
-    ]
-   }
+   "hidden": true
   },
   {
    "id": "progress",
@@ -166,39 +189,7 @@
    "size": "small",
    "interval": 60,
    "host": "",
-   "preview": {
-    "components": [
-     {
-      "type": "ring",
-      "value": 78,
-      "text": "78 %",
-      "caption": "del día",
-      "detail": "Quedan 5 h"
-     }
-    ]
-   }
-  },
-  {
-   "id": "countdown",
-   "name": "Cuenta atrás",
-   "detail": "Los días que faltan para una fecha",
-   "icon": "star",
-   "size": "small",
-   "interval": 60,
-   "host": "",
-   "preview": {
-    "components": [
-     {
-      "type": "value",
-      "text": "42",
-      "unit": "días"
-     },
-     {
-      "type": "caption",
-      "text": "para el viaje al sur"
-     }
-    ]
-   }
+   "hidden": true
   },
   {
    "id": "counter",
@@ -208,31 +199,7 @@
    "size": "small",
    "interval": 0,
    "host": "",
-   "preview": {
-    "components": [
-     {
-      "type": "value",
-      "text": "12",
-      "caption": "vasos de agua"
-     },
-     {
-      "type": "row",
-      "items": [
-       {
-        "type": "button",
-        "text": "−",
-        "id": "minus"
-       },
-       {
-        "type": "button",
-        "text": "+",
-        "id": "plus",
-        "primary": true
-       }
-      ]
-     }
-    ]
-   }
+   "hidden": true
   },
   {
    "id": "github-js",
