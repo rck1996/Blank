@@ -4,7 +4,7 @@
 
 **Your browser. Your rules.**
 
-A lightweight, minimal, programmable browser for Android, with Windows planned. Browse with less noise and build your own tools using JavaScript.
+A lightweight, minimal, programmable browser for Android, with an early desktop version for Windows. Browse with less noise and build your own tools using JavaScript.
 
 ## Design
 
@@ -29,9 +29,10 @@ Functional minimalism, lowercase typography, generous space, neutral surfaces an
 | **blank.home** | Editable shortcuts, widgets and notes |
 | **blank.studio** | JavaScript editor with the same runtime as installed widgets, console and live preview |
 | **blank.extensions** | Local catalog, permissions and per-site scripts |
-| **blank.privacy** | Ad and tracker blocking by domain, per-site exceptions, https only, data clearing |
+| **blank.privacy** | Ad and tracker blocking by domain and endpoint, per-site exceptions, https only, data clearing |
 
 Bookmarks and history stay on the device. The search engine and theme can be changed in settings.
+To use Blank.search on Android, select `blank.search` under **Ajustes → Buscador** and enter the HTTPS address of an instance reachable from your device.
 
 ## Extensions
 
@@ -59,7 +60,7 @@ blank.widget({
 
 `blank.ui.list(items)` draws compact rows of `{ title, detail, status, url }`. Statuses such as `success`, `failure` and `in_progress` become icons, and rows with an https `url` open it. Returning an array of those objects does the same.
 
-The runtime also exposes `blank.ui.toggle`, `blank.ui.chart`, `blank.ui.list`, `blank.storage.get/set` and restricted `blank.fetch`. Network access is limited to approved GitHub Actions endpoints and is only available to catalog widgets that ask for it. In Studio, storage is temporary and there is no network.
+The runtime also exposes `blank.ui.toggle`, `blank.ui.chart`, `blank.ui.list`, `blank.storage.get/set` and restricted `blank.fetch`. Installed widgets can be granted one supported read-only API: GitHub Actions, Open-Meteo forecasts or English Wikipedia. In Studio, storage is temporary and there is no network.
 
 ## Download
 
@@ -77,14 +78,41 @@ Build with Android Studio or run `gradle testDebugUnitTest assembleDebug` using 
 
 GitHub Actions signs APKs with the key in the `BLANK_KEYSTORE` repository secret (a base64 keystore). Without it, builds still work but cannot be installed over a previous version.
 
+## Windows desktop
+
+The first Windows version uses WinForms and Microsoft Edge WebView2. Its start screen includes a search field, the active search engine and editable shortcuts. Use **Añadir** to save a site, or right-click a shortcut to edit, reorder or remove it. The navigation bar provides an address field, back and forward navigation, reload and a return to the start screen. It runs in a single window with one page at a time and stores its browser profile in `%LOCALAPPDATA%\Blank\WebView2`.
+
+Open **Biblioteca** to filter, open or remove pages in **Favoritos** and **Historial**. Save a loaded page with the star in the address bar. Blank stores favorites and up to 250 distinct recent pages in the local Windows profile.
+
+Android and Windows use the same bundled ad and tracker rules and hide selected ad slots. On Windows, **Protección** shows the current page's blocked request count and lets you change protection for that site or the browser. Android offers per-site controls in the shield menu and a global switch in **blank.privacy**.
+
+Both browsers refresh the [HaGeZi Multi Light domain list](https://github.com/hagezi/dns-blocklists) every three days when launched with a stale cache. An unavailable feed leaves the validated cache and bundled rules in place. The YouTube rules cover selected ad slots and endpoints; video ads that share the video stream can still appear.
+
+Use **Privada** on Windows to open an isolated InPrivate window. Camera, microphone and approximate location requests in the regular Windows browser are prompted per HTTPS origin for one request. The download workflow asks where to save the file.
+
+## Android privacy and portability
+
+- **Navegación privada** uses a separate WebView process and disposable storage. Closing it removes its profile. If Android interrupts cleanup, the next private launch clears the old directory before using WebView. Private screens are excluded from recents and screenshot capture. This protects local browsing data; websites and networks still receive traffic.
+- **Ajustes → Copia de seguridad** exports a portable JSON file with bookmarks, shortcuts, widget definitions, Studio scripts and selected settings. Cookies, history, credentials and site permissions stay out of the file. Restored code requires activation.
+- The home screen supports up to eight widgets. Their menus can reorder them and grant a supported public HTTPS API to each widget. Studio previews stay offline.
+- The site menu can revoke remembered camera, microphone and approximate-location grants. Generated `blob:` downloads up to 16 MB and `data:` URLs up to 250,000 characters can be saved through Android's file picker.
+
+With the .NET 10 SDK and the Microsoft Edge WebView2 Runtime installed, run from the repository root:
+
+```powershell
+dotnet run --project desktop
+```
+
+Open **Buscador** and enter `http://127.0.0.1:8000` to use a locally running Blank.search instance. HTTPS endpoints are also supported. An empty setting selects DuckDuckGo. Use **Ctrl+L** to focus the address bar and **F5** to reload.
+
 ## Roadmap
 
-- Let users grant extensions access to other hosts.
+- Expand the supported public APIs for extensions.
 - Expand graphical components and widget layouts.
 - Add background notifications and native artifact downloads.
 - Validate security, performance and Android functionality.
-- Develop the Windows version with a compatible extension API.
+- Add tabs and a compatible extension API to the Windows version.
 
 ## Status
 
-Experimental alpha. Features may be incomplete or change without notice. Ad blocking is basic, not a guarantee of ad-free browsing. Compilation does not establish functional or security validation.
+Experimental alpha. Features may be incomplete or change without notice. Ad blocking covers entries in the bundled rules and selected page elements.

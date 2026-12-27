@@ -1,4 +1,5 @@
-# Advertising and tracking hosts. One domain per line; subdomains are included.
+# Advertising and tracking hosts. Bare domains include their subdomains.
+# A domain followed by a path limits the rule to that endpoint and its children.
 # Advertising
 2mdn.net
 33across.com
@@ -10,6 +11,8 @@ admob.com
 adnxs.com
 adroll.com
 ads-twitter.com
+adservice.google.com
+adservice.google.cl
 adsafeprotected.com
 adsrvr.org
 adtechus.com
@@ -29,18 +32,21 @@ criteo.net
 districtm.io
 doubleclick.net
 doubleverify.com
+ezoicads.com
 exoclick.com
 exosrv.com
 flashtalking.com
 gumgum.com
 googleadservices.com
 googlesyndication.com
+googletagservices.com
 indexww.com
 inmobi.com
 juicyads.com
 lijit.com
 media.net
 mgid.com
+mintegral.com
 moatads.com
 mopub.com
 onetag-sys.com
@@ -65,6 +71,7 @@ stickyadstv.com
 taboola.com
 tapad.com
 teads.tv
+teads.com
 themoneytizer.com
 trafficjunky.net
 tremorhub.com
@@ -118,3 +125,14 @@ scorecardresearch.com
 segment.io
 segment.com
 statcounter.com
+ads.linkedin.com
+events.reddit.com
+static.ads-twitter.com
+analytics.snapchat.com
+# Embedded ad endpoints on hosts that also serve regular content
+www.google.com/aclk
+www.google.com/pagead
+www.google.cl/aclk
+www.google.cl/pagead
+www.youtube.com/pagead
+www.youtube.com/api/stats/ads

@@ -9,6 +9,7 @@ internal data class Link(val title: String, val url: String, val time: Long = 0)
 /** A list of links kept as JSON in one preference, newest first and without repeated URLs. */
 internal class LinkList(private val prefs: SharedPreferences, private val key: String, private val limit: Int) {
     private var cache: List<Link>? = null
+    fun reload() { cache = null }
 
     fun all(): List<Link> = cache ?: try {
         val saved = JSONArray(prefs.getString(key, "[]"))

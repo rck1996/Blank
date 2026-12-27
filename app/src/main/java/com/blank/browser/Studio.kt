@@ -100,7 +100,7 @@ internal fun BrowserActivity.studio() {
                 preview.postDelayed(this, seconds * 1000L)
             }
         }
-        runtime = WidgetRuntime(this, source, TemporaryStorage(), false, object : WidgetRuntime.Listener {
+        runtime = WidgetRuntime(this, source, TemporaryStorage(), "", object : WidgetRuntime.Listener {
             private var entry: JSONObject? = null
             override fun onReady(hasWidget: Boolean, name: String, interval: Int) {
                 if (!hasWidget) {
@@ -307,7 +307,7 @@ private fun BrowserActivity.exportScript(name: String, source: String) {
 }
 
 @Suppress("DEPRECATION")
-private fun BrowserActivity.pick(intent: Intent, request: Int, use: (Uri) -> Unit) {
+internal fun BrowserActivity.pick(intent: Intent, request: Int, use: (Uri) -> Unit) {
     documentResult = { _, uri -> if (uri != null) try { use(uri) } catch (e: Exception) { toast(e.message ?: "Error de archivo") } }
     try { startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE), request) } catch (_: ActivityNotFoundException) { documentResult = null; toast("No hay una app para elegir archivos") }
 }

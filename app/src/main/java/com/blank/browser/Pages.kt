@@ -89,13 +89,15 @@ private class PageClient(private val activity: BrowserActivity, private val tab:
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         val host = request.url.host?.lowercase() ?: return null
         if (request.isForMainFrame) { tab.host = host; return null }
-        if (!activity.shieldOn || tab.host in activity.shieldExceptions || !activity.shield.blocks(host, tab.host)) return null
+        val pageHost = tab.host
+        if (!activity.protects(pageHost) || !activity.shield.blocks(host, pageHost, request.url.encodedPath.orEmpty())) return null
         tab.blocked.incrementAndGet()
         activity.blockedTotal.incrementAndGet()
-        return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+        return WebResourceResponse("text/plain", "UTF-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     }
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+        if (tab === activity.current) activity.sitePermissions.cancel(notify = true)
         if (url != tab.failedUrl) tab.clearError()
         tab.url = url
         tab.host = Address.host(url)
@@ -116,7 +118,10 @@ private class PageClient(private val activity: BrowserActivity, private val tab:
         val script = activity.siteRules().optString(host)
         // evaluateJavascript is not subject to the page's own content policy.
         if (script.isNotEmpty()) view.evaluateJavascript("(function(){$script\n})()", null)
-        if (activity.shieldOn && Address.displayHost(url) == "duckduckgo.com") view.evaluateJavascript(CLEAN_SEARCH, null)
+        if (activity.protects(host)) {
+            view.evaluateJavascript(activity.adSlotsScript, null)
+            if (Address.displayHost(url) == "duckduckgo.com") view.evaluateJavascript(CLEAN_SEARCH, null)
+        }
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -163,6 +168,18 @@ private class PageClient(private val activity: BrowserActivity, private val tab:
 }
 
 private class PageChrome(private val activity: BrowserActivity, private val tab: Tab) : WebChromeClient() {
+    private var locationRequest: android.webkit.GeolocationPermissions.Callback? = null
+    override fun onPermissionRequest(request: android.webkit.PermissionRequest) = activity.sitePermissions.request(tab, request)
+    override fun onPermissionRequestCanceled(request: android.webkit.PermissionRequest) = activity.sitePermissions.cancel(request)
+    override fun onGeolocationPermissionsShowPrompt(origin: String, callback: android.webkit.GeolocationPermissions.Callback) {
+        locationRequest = callback
+        activity.sitePermissions.geolocation(tab, origin, callback)
+    }
+    override fun onGeolocationPermissionsHidePrompt() {
+        locationRequest?.let { activity.sitePermissions.cancel(it) }
+        locationRequest = null
+    }
+
     override fun onProgressChanged(view: WebView, newProgress: Int) {
         tab.progress = newProgress
         if (activity.current === tab) activity.refreshChrome()
@@ -227,6 +244,7 @@ private fun BrowserActivity.openExternal(url: String, tab: Tab) {
 }
 
 internal fun BrowserActivity.download(url: String, agent: String?, disposition: String?, mime: String?) {
+    if (url.startsWith("blob:") || url.startsWith("data:")) return downloadGenerated(url, disposition, mime)
     val source = Address.upgrade(url)
     if (!source.startsWith("https://")) return toast("Este tipo de descarga aún no es compatible")
     val name = URLUtil.guessFileName(source, disposition, mime)
