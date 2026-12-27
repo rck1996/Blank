@@ -95,7 +95,14 @@ public partial class MainWindow
             card.Name.Text = widgets[id]!.Text("name");
             widgetPanel.Children.Add(card.Face);
         }
-        if (order.Count == 0) widgetPanel.Children.Add(EmptyWidgets());
+        bool any = order.Count > 0;
+        if (!any) widgetPanel.Children.Add(EmptyWidgets());
+        // With widgets, the home screen is for them: the name takes less room, so they show without scrolling.
+        mark.FontSize = any ? 48 : 76;
+        motto.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+        homeField.Margin = new Thickness(0, any ? 18 : 32, 0, 0);
+        shortcutTiles.Margin = new Thickness(0, any ? 18 : 28, 0, 0);
+        widgetArea.Margin = new Thickness(0, any ? 12 : 26, 0, 0);
         WakeWidgets();
     }
 
@@ -191,8 +198,10 @@ public partial class MainWindow
     }
 
     /// <summary>Starts the script again, after its size or settings changed.</summary>
-    private void RestartWidget(WidgetCard card)
+    private void RestartWidget(WidgetCard card, bool changed = false)
     {
+        // An answer to other settings would be misleading.
+        if (changed) card.HasResult = false;
         card.Opened = card.Ready = card.Running = false;
         widgets.Expire(card.Id);
         card.Due = DateTime.UtcNow;
@@ -385,7 +394,7 @@ public partial class MainWindow
             widgets.Change(id, entry => entry["settings"] = values);
             return null;
         }, primary: true).ShowDialog() == true;
-        if (accepted) RestartWidget(card);
+        if (accepted) RestartWidget(card, changed: true);
     }
 
     private void AllowDragging(WidgetCard card)

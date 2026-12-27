@@ -53,7 +53,8 @@ internal sealed record Settings(string Theme = "system", string Engine = "duckdu
     internal void Save(string path) => ProfileFiles.SaveText(path, JsonSerializer.Serialize(this, ProfileJson.Default.Settings));
 }
 
-internal sealed record SavedTab(string Url, string Title);
+/// <summary>Home means that the tab was showing the home screen, with this page one step forward.</summary>
+internal sealed record SavedTab(string Url, string Title, bool Home = false);
 
 /// <summary>The open tabs, kept while the app is used so they also survive a restart of Windows.</summary>
 internal sealed record Session(List<SavedTab> Tabs, int Current)

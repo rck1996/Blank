@@ -68,7 +68,7 @@ public partial class MainWindow
             {
                 if (saved[index] is not { Url: { } url } entry || !Address.TryWebUri(url, out var page)) continue;
                 var tab = AddTab(select: false);
-                (tab.AtHome, tab.Sleeping, tab.Address, tab.Title) = (false, true, page, entry.Title ?? "");
+                (tab.AtHome, tab.Sleeping, tab.Address, tab.Title) = (entry.Home, true, page, entry.Title ?? "");
                 if (index <= session.Current || selected is null) selected = tab;
             }
         }
@@ -91,8 +91,8 @@ public partial class MainWindow
     private void SaveSession()
     {
         if (privateBrowsing || libraryLoadFailed) return;
-        var open = forgetSession || !settings.Restore ? [] : tabs.Where(tab => tab is { AtHome: false, Address: not null }).ToList();
-        var updated = new Session(open.Select(tab => new SavedTab(tab.Address!.AbsoluteUri, tab.Title)).ToList(), Math.Max(0, open.IndexOf(current)));
+        var open = forgetSession || !settings.Restore ? [] : tabs.Where(tab => tab.Address is not null).ToList();
+        var updated = new Session(open.Select(tab => new SavedTab(tab.Address!.AbsoluteUri, tab.Title, tab.AtHome)).ToList(), Math.Max(0, open.IndexOf(current)));
         if (savedSession is { } before && before.Current == updated.Current && before.Tabs.SequenceEqual(updated.Tabs)) return;
         try
         {
@@ -198,6 +198,7 @@ public partial class MainWindow
     {
         if (screen is not null) return;
         if (!current.AtHome) current.Core?.GoForward();
+        else if (current.Sleeping) Wake(current);
         else if (current.Address is not null)
         {
             current.AtHome = false;

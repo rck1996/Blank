@@ -15,6 +15,8 @@ public partial class MainWindow
     private readonly TextBox homeAddress = new() { Tag = "Busca o escribe una dirección", FontSize = 16 };
     private readonly WrapPanel shortcutTiles = new() { HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Border protectionCard = Ui.Card(new Grid(), 0);
+    private TextBlock mark = null!, motto = null!;
+    private Border homeField = null!;
     private StackPanel homeColumn = null!, homeContent = null!;
     private UIElement? screen;
 
@@ -23,7 +25,7 @@ public partial class MainWindow
     private void BuildHome()
     {
         homeColumn = new StackPanel { MaxWidth = 620 };
-        var mark = Ui.Wordmark(privateBrowsing ? 34 : 76);
+        mark = Ui.Wordmark(privateBrowsing ? 34 : 76);
         mark.HorizontalAlignment = privateBrowsing ? HorizontalAlignment.Left : HorizontalAlignment.Center;
         homeColumn.Children.Add(mark);
         if (privateBrowsing)
@@ -36,7 +38,7 @@ public partial class MainWindow
         }
         else
         {
-            var motto = Ui.Text("Your browser. Your rules.", 15, "Muted");
+            motto = Ui.Text("Your browser. Your rules.", 15, "Muted");
             motto.HorizontalAlignment = HorizontalAlignment.Center;
             motto.Margin = new Thickness(0, 4, 0, 0);
             homeColumn.Children.Add(motto);
@@ -47,6 +49,7 @@ public partial class MainWindow
         var field = Ui.Field(homeAddress.Named("Dirección o búsqueda desde inicio"), 58, lead, radius: 18);
         field.Margin = new Thickness(0, 32, 0, 0);
         homeColumn.Children.Add(field);
+        homeField = field;
         _ = new Suggestions(homeAddress, field, Root, Suggest, SubmitAddress);
 
         if (!privateBrowsing)
@@ -54,7 +57,7 @@ public partial class MainWindow
             shortcutTiles.Margin = new Thickness(0, 28, 0, 0);
             homeColumn.Children.Add(shortcutTiles);
             protectionCard.Margin = new Thickness(0, 26, 0, 0);
-            homeColumn.Children.Add(protectionCard);
+            protectionCard.MaxWidth = 620;
             RenderShortcuts();
             RefreshBlocked();
         }
@@ -64,6 +67,7 @@ public partial class MainWindow
         {
             BuildWidgets();
             homeContent.Children.Add(widgetArea);
+            homeContent.Children.Add(protectionCard);
         }
         var space = new Grid { Children = { homeContent } };
         var viewer = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = space, Focusable = false };
