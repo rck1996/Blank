@@ -5,8 +5,6 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Threading;
 
 namespace Blank.Desktop;
 
@@ -20,7 +18,6 @@ public partial class MainWindow
     private TextBlock mark = null!, motto = null!;
     private Border homeField = null!;
     private StackPanel homeColumn = null!, homeContent = null!;
-    private readonly DispatcherTimer scrollEnd = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private UIElement? screen;
 
     // Home
@@ -75,31 +72,7 @@ public partial class MainWindow
         var space = new Grid { Children = { homeContent } };
         var viewer = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = space, Focusable = false };
         viewer.SizeChanged += (_, _) => space.MinHeight = viewer.ActualHeight;
-        viewer.ScrollChanged += (_, e) =>
-        {
-            if (e.VerticalChange == 0) return;
-            if (!scrollEnd.IsEnabled) KeepPictures(true);
-            scrollEnd.Stop();
-            scrollEnd.Start();
-        };
-        scrollEnd.Tick += (_, _) =>
-        {
-            scrollEnd.Stop();
-            KeepPictures(false);
-        };
         Home.Children.Add(viewer);
-    }
-
-    /// <summary>
-    /// While the home screen scrolls, its parts move as pictures of themselves. The processor draws the interface,
-    /// and drawing every letter again for each step would be too much for it on a large screen.
-    /// </summary>
-    private void KeepPictures(bool keep)
-    {
-        double scale = VisualTreeHelper.GetDpi(this).DpiScaleX * Ui.Scale;
-        var cache = keep ? new BitmapCache(scale) { EnableClearType = true, SnapsToDevicePixels = true } : null;
-        foreach (UIElement part in new UIElement[] { mark, homeField, shortcutTiles, protectionCard }.Concat(widgetPanel.Children.Cast<UIElement>()))
-            part.CacheMode = cache;
     }
 
     private void ShowHomeContent()
