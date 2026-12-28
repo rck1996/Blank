@@ -87,6 +87,11 @@ def text(part):
                  for item in window.descendants(control_type="Text") if part in item.window_text()), None)
 
 
+def control_with(part):
+    return next((item for window in Desktop(backend="uia").windows(process=app.pid)
+                 for item in window.descendants(control_type="Button") if part in item.window_text()), None)
+
+
 def press(name):
     """Works for buttons that are scrolled out of sight too."""
     def find():
@@ -261,7 +266,9 @@ if note:
     keys("Comprar entradas")
     time.sleep(1)
     wait("the note is saved", lambda: "Comprar entradas" in (pathlib.Path(environment["BLANK_PROFILE"]) / "widgets.json").read_text("utf-8"), 5)
-wait("the indicators arrive", lambda: text("% desde el"), 25)
+# mindicador.cl is sometimes down for hours. Then the widget has to say so and offer to try again.
+if wait("the indicators arrive, or say that the service failed", lambda: text("% desde el") or control_with("Reintentar"), 40) and not text("% desde el"):
+    print("::warning::mindicador.cl did not answer")
 press("Configurar")
 keys("@ChromeDevs{TAB}")
 shot("13-youtube-settings")
