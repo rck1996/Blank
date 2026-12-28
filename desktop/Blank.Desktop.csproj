@@ -15,6 +15,7 @@
     <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
     <InvariantGlobalization>false</InvariantGlobalization>
     <TieredPGO>false</TieredPGO>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
   <!-- Published builds are compiled ahead of time, so the window opens without waiting for the JIT. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">
