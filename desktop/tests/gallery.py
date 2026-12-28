@@ -13,11 +13,11 @@ folder.mkdir(parents=True, exist_ok=True)
 
 SHORTCUTS = [("Wikipedia", "https://es.wikipedia.org/"), ("YouTube", "https://www.youtube.com/"),
              ("GitHub", "https://github.com/"), ("MDN", "https://developer.mozilla.org/es/")]
-TABS = [("Figtree", "https://github.com/erikdkennedy/figtree"), ("MDN Web Docs", "https://developer.mozilla.org/es/")]
+TABS = [("Figtree", "https://github.com/erikdkennedy/figtree"), ("Lucide", "https://lucide.dev/")]
 WIDGETS = {
     "youtube": {"name": "YouTube", "interval": 900, "host": "www.youtube.com", "settings": {"channels": "@NASA"}},
-    "news": {"name": "Noticias", "interval": 900, "host": "*", "settings": {"sites": "github.blog\nblog.mozilla.org"}},
-    "indicators": {"name": "Dólar, euro y UF", "interval": 3600, "host": "mindicador.cl"},
+    "news": {"name": "Noticias", "interval": 900, "host": "*", "settings": {"sites": "blog.python.org\nblog.mozilla.org"}},
+    "indicators": {"name": "Dólar y UF", "interval": 3600, "host": "mindicador.cl"},
     "github": {"name": "GitHub", "interval": 600, "host": "api.github.com", "settings": {"repos": "microsoft/terminal"}},
     "notes": {"name": "Notas", "interval": 0},
 }
@@ -69,7 +69,7 @@ time.sleep(25)
 picture(app, "inicio")
 app.terminate()
 
-app = start("light", "https://es.wikipedia.org/wiki/Tipograf%C3%ADa")
+app = start("light", "https://developer.mozilla.org/es/docs/Web/HTML")
 time.sleep(12)
 picture(app, "pagina")
 app.terminate()

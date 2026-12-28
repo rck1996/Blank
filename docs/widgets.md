@@ -52,6 +52,7 @@ A wide window can fit more columns: `small` takes one, `medium` and `large` two.
 
 - `interval` is in seconds, from 0 to 3600. With 0 the widget is only drawn when opened and after each event.
 - Nothing runs while blank.home is not visible. Coming back draws again what is older than its interval.
+- `{ components, retry: 120 }` asks for the next draw after that many seconds, at least 30, when part of the answer is missing. It replaces the interval once.
 - Components keep their view while the types and ids stay the same, so typing and animations are not interrupted.
 
 ## Order

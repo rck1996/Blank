@@ -194,19 +194,22 @@ internal fun BrowserActivity.library(showHistory: Boolean = prefs.getBoolean("li
 internal fun BrowserActivity.privacy() {
     setScreen(Screen.PRIVACY, sectionPage("privacy", "Lo que blank. bloquea y lo que recuerda", ::closeSection) { page ->
         page.addView(card {
-            addView(label(blockedTotal.get().toString(), 48f, weight = 600).apply { includeFontPadding = false })
+            addView(label(number(blockedTotal.get()), 48f, weight = 600).apply { includeFontPadding = false })
             addView(label("anuncios y rastreadores bloqueados", 14f, palette.muted).apply { setPadding(0, dp(4), 0, 0) })
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(24); bottomMargin = dp(12) })
-        page.addView(switchRow("Protección", "Bloquea dominios y rutas conocidas de anuncios y rastreo", shieldOn) { on ->
+        page.addView(switchRow("Protección", "Bloquea anuncios y rastreo, y quita los huecos que dejan", shieldOn) { on ->
             shieldOn = on
             prefs.edit().putBoolean("block", on).apply()
+            shieldChanged()
         })
+        page.addView(listRow(R.drawable.ic_rotate_cw, "Listas públicas", filterStatus(), run = null).apply { setPadding(0, dp(6), 0, dp(6)) })
         if (shieldExceptions.isNotEmpty()) {
             page.section("Sitios sin protección")
             shieldExceptions.sorted().forEach { host ->
                 val remove = iconButton(R.drawable.ic_x, "Volver a proteger $host", palette.muted) {
                     shieldExceptions = shieldExceptions - host
                     prefs.edit().putStringSet("shield_off", shieldExceptions).apply()
+                    shieldChanged()
                     privacy()
                 }
                 remove.layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
@@ -239,6 +242,13 @@ internal fun BrowserActivity.privacy() {
     })
 }
 
+private fun filterStatus(): String {
+    val dates = listOf("Anuncios" to FilterUpdates.domainsUpdatedAt, "EasyList" to FilterUpdates.hidingUpdatedAt)
+    if (dates.all { it.second == 0L }) return "Se usan las incluidas hasta poder descargarlas"
+    val format = java.text.SimpleDateFormat("d MMM", java.util.Locale.forLanguageTag("es"))
+    return dates.joinToString(" · ") { (name, time) -> if (time == 0L) "$name pendiente" else "$name ${format.format(time)}" }
+}
+
 // blank.extensions
 
 internal fun BrowserActivity.extensions() {
@@ -248,8 +258,8 @@ internal fun BrowserActivity.extensions() {
         widgetOrder(library).forEach { id ->
             val entry = library.optJSONObject(id) ?: return@forEach
             val name = entry.optString("name", id)
-            val online = entry.has("repo") && !entry.optBoolean("networkRevoked") || entry.optString("host").isNotEmpty()
-            page.addView(listRow(if (entry.has("repo")) R.drawable.ic_activity else R.drawable.ic_puzzle, name, if (online) "Lee api.github.com" else "Sin acceso a la red", trailing = icon(R.drawable.ic_ellipsis, palette.muted)) { widgetMenu(id, name) }.apply { setPadding(0, dp(6), 0, dp(6)) })
+            val host = if (entry.has("repo") && !entry.optBoolean("networkRevoked")) "api.github.com" else entry.optString("host")
+            page.addView(listRow(widgetIcon(catalogItem(id)?.icon.orEmpty()) ?: if (entry.has("repo")) R.drawable.ic_activity else R.drawable.ic_puzzle, name, if (host.isEmpty()) "Sin acceso a la red" else "Lee ${WidgetNetwork.name(host)}", trailing = icon(R.drawable.ic_ellipsis, palette.muted)) { widgetMenu(id, name) }.apply { setPadding(0, dp(6), 0, dp(6)) })
         }
         if (library.length() == 0) page.addView(label("Aún no has instalado ninguna.", 15f, palette.muted))
         page.addView(button("Explorar el catálogo", true) { catalog() }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
@@ -286,37 +296,6 @@ private fun BrowserActivity.addSiteRule() {
                 }
             }
         })
-        null
-    }
-}
-
-private class CatalogItem(val id: String, val icon: Int, val name: String, val detail: String, val interval: Int, val host: String, val source: String)
-
-private val catalogItems = listOf(
-    CatalogItem("clock", R.drawable.ic_clock, "Reloj digital", "La hora, con segundos", 1, "", "blank.widget({\n  name: 'Reloj digital',\n  interval: 1,\n  render: () => new Date().toLocaleTimeString()\n});"),
-    CatalogItem("progress", R.drawable.ic_timer, "Progreso del día", "Cuánto queda de hoy", 60, "", "blank.widget({\n  name: 'Progreso del día',\n  interval: 60,\n  render: () => {\n    const d = new Date();\n    const p = (d.getHours() * 60 + d.getMinutes()) / 14.4;\n    return { components: [\n      blank.ui.text(p.toFixed(0) + ' %'),\n      blank.ui.progress('del día', p)\n    ] };\n  }\n});"),
-    CatalogItem("counter", R.drawable.ic_plus, "Contador", "Suma, resta y recuerda", 0, "", "let n = Number(blank.storage.get('n')) || 0;\n\nblank.widget({\n  name: 'Contador',\n  render: () => ({ components: [\n    blank.ui.text(n),\n    blank.ui.button('Sumar', 'plus'),\n    blank.ui.button('Restar', 'minus')\n  ] }),\n  onEvent: (id) => {\n    n += id === 'plus' ? 1 : -1;\n    blank.storage.set('n', n);\n  }\n});"),
-    CatalogItem("github-js", R.drawable.ic_code, "GitHub Actions con JavaScript", "Ejemplo de blank.fetch", 60, "api.github.com", "blank.widget({\n  name: 'GitHub Actions',\n  interval: 60,\n  render: async () => {\n    const d = await blank.fetch('https://api.github.com/repos/rck1996/Blank/actions/runs?per_page=5');\n    const ago = (t) => {\n      const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000));\n      return m < 60 ? 'hace ' + m + ' min' : m < 1440 ? 'hace ' + Math.round(m / 60) + ' h' : 'hace ' + Math.round(m / 1440) + ' d';\n    };\n    return d.workflow_runs.map((r) => ({\n      title: r.display_title || r.name,\n      detail: '#' + r.run_number + ' · ' + ago(r.created_at) + ' · ' + r.head_branch,\n      status: r.conclusion || r.status,\n      url: r.html_url\n    }));\n  }\n});")
-)
-
-/** Installed catalog items always run the current version of their script. Studio files end in .js, so ids never clash. */
-internal fun catalogSource(id: String): String? = catalogItems.firstOrNull { it.id == id }?.source
-
-internal fun BrowserActivity.catalog() {
-    val installed = widgetLibrary()
-    menu("Catálogo", listOf(BlankActivity.Option(R.drawable.ic_activity, "Monitor de GitHub Actions", "Estado de los builds de un repositorio") { addMonitor() }) + catalogItems.filter { it.id != "github-js" || installed.has(it.id) }.map { item ->
-        BlankActivity.Option(item.icon, item.name, item.detail, selected = installed.has(item.id)) {
-            confirm("¿Instalar ${item.name}?", if (item.host.isEmpty()) "Se ejecuta en este dispositivo, sin acceso a la red." else "Podrá leer ejecuciones públicas en ${item.host}. Nada más.", "Instalar") {
-                if (installWidget(item.id, JSONObject().put("name", item.name).put("source", item.source).put("interval", item.interval).put("host", item.host))) home()
-            }
-        }
-    })
-}
-
-private fun BrowserActivity.addMonitor() {
-    prompt("Monitor de GitHub Actions", listOf("usuario/repositorio" to ""), "Instalar", "Consultará api.github.com cada minuto mientras veas el inicio.") { (repo) ->
-        if (!GitHubApi.repository.matches(repo)) return@prompt "Usa el formato usuario/repositorio"
-        if (installWidget("github:$repo", JSONObject().put("name", "GitHub Actions").put("repo", repo).put("interval", 60))) home()
         null
     }
 }

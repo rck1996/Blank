@@ -87,18 +87,19 @@ private fun BrowserActivity.importBackup() {
         }
         val rules = sanitizeScripts(JSONObject(data.optString("site_rules", "{}")), 300)
         val flags = flagKeys.filter(data::has).associateWith(data::getBoolean)
-        confirm("¿Restaurar copia de Blank?",
+        confirm("¿Restaurar copia de blank.?",
             "Se reemplazarán los elementos incluidos. Al restaurar widgets se borran sus datos y credenciales anteriores. Los widgets y scripts de sitios restaurados requerirán activación.",
             "Restaurar") {
             val edit = prefs.edit()
             restored.forEach { (key, value) -> edit.putString(key, value) }
             flags.forEach { (key, value) -> edit.putBoolean(key, value) }
             if (rules.length() > 0) edit.putString("backup_site_scripts", rules.toString())
-            if ("widgets_v2" in restored) prefs.all.keys.filter { it.startsWith("ext:") || it.startsWith("github_secret:") }.forEach(edit::remove)
+            if ("widgets_v2" in restored) prefs.all.keys.filter { it.startsWith("ext:") || it.startsWith("widget_last:") || it.startsWith("github_secret:") }.forEach(edit::remove)
             if (!edit.commit()) { toast("No se pudo guardar la copia"); return@confirm }
             bookmarks.reload()
             shortcuts.reload()
             shieldOn = prefs.getBoolean("block", true)
+            shieldChanged()
             applyTheme()
             toast("Copia restaurada")
         }
@@ -112,6 +113,13 @@ private fun sanitizeWidgets(data: JSONObject): JSONObject = JSONObject().apply {
             .put("source", value.optString("source").take(32_000))
             .put("interval", value.optInt("interval").coerceIn(0, 3600))
             .put("restoredPaused", true)
+        value.optString("size").takeIf(WIDGET_SIZES::containsKey)?.let { entry.put("size", it) }
+        value.optJSONObject("settings")?.let { saved ->
+            val settings = JSONObject()
+            saved.keys().asSequence().filter { it.length <= 60 }.take(12).forEach { settings.put(it, saved.optString(it).take(MAX_SETTING)) }
+            entry.put("settings", settings)
+        }
+        value.optString("host").takeIf { it in WidgetNetwork.hosts }?.let { entry.put("host", it) }
         value.optString("repo").takeIf(GitHubApi.repository::matches)?.let { entry.put("repo", it).put("networkRevoked", true) }
         put(id, entry)
     }

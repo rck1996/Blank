@@ -62,7 +62,7 @@ internal sealed class AdShield
     /// <summary>Runs before the code of every page, and only does something on YouTube.</summary>
     internal string? YouTubeScript => !Enabled ? null :
         @"if (/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) " + bundled.Result.YouTubeScript +
-        "(" + JsonSerializer.Serialize(preferences.Exceptions, ProfileJson.Default.StringArray) + ",false);";
+        "(" + JsonSerializer.Serialize(preferences.Exceptions, ProfileJson.Default.StringArray) + ");";
 
     internal AdShield(string profile, bool privateBrowsing = false)
     {

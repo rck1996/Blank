@@ -46,20 +46,20 @@ internal object SearchApi {
 
     @Throws(IOException::class)
     fun search(base: String, query: String, category: String = "general"): List<Hit> {
-        val response = getJson(searchRequest(base, query, category), "Blank.search")
-        return parse("Blank.search") {
+        val response = getJson(searchRequest(base, query, category), "blank.search")
+        return parse("blank.search") {
             val hits = readHits(response.getJSONArray("results"), MAX_RESULTS) { row ->
                 val url = resultUrl(row.text("url")) ?: return@readHits null
                 val title = clean(row.text("title"), 300).ifBlank { url }
                 val source = when (row.text("source")) {
                     "local" -> "Índice local"
                     "web" -> "Web"
-                    else -> "Blank.search"
+                    else -> "blank.search"
                 }
                 Hit(title, url, clean(row.text("content"), 700), source)
             }
             if (hits.isEmpty() && response.text("warning").isNotBlank()) {
-                throw IOException("La búsqueda web no está disponible en tu instancia de Blank.search.")
+                throw IOException("La búsqueda web no está disponible en tu instancia de blank.search.")
             }
             hits
         }

@@ -28,7 +28,6 @@ private enum class Mode(val title: String) {
 }
 
 internal class BlankSearchActivity : SearchScreen() {
-    private val prefs by lazy { getSharedPreferences("blank", MODE_PRIVATE) }
     private val server get() = prefs.getString("blank_search_endpoint", "").orEmpty()
     private val index by lazy { LocalIndex(applicationContext) }
     private val database = Executors.newSingleThreadExecutor()
@@ -37,6 +36,8 @@ internal class BlankSearchActivity : SearchScreen() {
     private var version = 0
     private var mode = Mode.WEB
     private var showingResults = false
+    /** Opened from Android's share menu: saves the link and goes back to where the user was. */
+    private var shared = false
     private lateinit var search: EditText
     private lateinit var tabs: LinearLayout
     private lateinit var provider: TextView
@@ -93,7 +94,11 @@ internal class BlankSearchActivity : SearchScreen() {
         if (savedInstanceState == null && intent.action == Intent.ACTION_SEND) {
             val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty().take(8192)
             val address = Regex("https?://\\S+", RegexOption.IGNORE_CASE).find(text)?.value.orEmpty()
-            addLink(address, intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty())
+            if (address.isEmpty()) search.setText(text.trim().take(300))
+            else {
+                shared = true
+                addLink(address, intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty().take(300))
+            }
         }
     }
 
@@ -215,6 +220,7 @@ internal class BlankSearchActivity : SearchScreen() {
 
     private fun addLink(address: String = "", title: String = "") {
         sheet("Guardar enlace") { dialog ->
+            dialog.setOnDismissListener { if (shared) finish() }
             addView(label("El enlace queda guardado solo en este teléfono.", 14f, muted))
             val url = field("https://ejemplo.com", 4096, address).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
@@ -238,11 +244,12 @@ internal class BlankSearchActivity : SearchScreen() {
                 database.execute {
                     index.save(Hit(display, valid, source = "Guardado"))
                     runOnUiThread {
+                        toast("Enlace guardado")
                         dialog.dismiss()
+                        if (shared) return@runOnUiThread
                         mode = Mode.SAVED
                         search.setText("")
                         home()
-                        toast("Enlace guardado")
                     }
                 }
             }
@@ -251,7 +258,7 @@ internal class BlankSearchActivity : SearchScreen() {
 
     private fun settings() {
         sheet("Ajustes de búsqueda") { dialog ->
-            addView(label("Instancia Blank.search", 15f, bold = true))
+            addView(label("Instancia blank.search", 15f, bold = true))
             addView(label(
                 if (server.isBlank()) "Aún no configurada. Usa una dirección HTTPS accesible desde el teléfono."
                 else "Conectada a " + Uri.parse(server).host + ". La instancia recibe las consultas.",
@@ -274,7 +281,7 @@ internal class BlankSearchActivity : SearchScreen() {
                         prefs.edit().putString("engine", SearchEngine.DUCKDUCKGO.id).apply()
                     }
                     selectMode()
-                    toast("Buscador Blank.search desconectado")
+                    toast("Buscador blank.search desconectado")
                     return@buttons
                 }
                 val value = try { SearchApi.endpoint(raw) } catch (error: IllegalArgumentException) {
@@ -369,7 +376,7 @@ internal class BlankSearchActivity : SearchScreen() {
         search.hint = hint
         search.contentDescription = hint
         provider.text = when (mode) {
-            Mode.WEB -> if (server.isEmpty()) SearchEngine.of(prefs.getString("engine", null)).label + " · Busca en Blank" else "Blank.search · " + Uri.parse(server).host
+            Mode.WEB -> if (server.isEmpty()) SearchEngine.of(prefs.getString("engine", null)).label + " · Se abre en blank." else "blank.search · " + Uri.parse(server).host
             Mode.WIKI -> "Wikipedia en español · Resultados en la app"
             Mode.SAVED -> "Solo en este teléfono · Sin conexión"
         }

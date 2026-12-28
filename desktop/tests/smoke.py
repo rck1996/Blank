@@ -246,7 +246,7 @@ wait("the followed page is read out of sight", lambda: control("Example Domain",
 press("Añadir widget")
 shot("13-catalog")
 press("Añadir Notas")
-press("Añadir Dólar, euro y UF")
+press("Añadir Dólar y UF")
 press("Añadir YouTube")
 keys("{ESC}")
 wait("the note is on the home screen", lambda: text("Notas"))

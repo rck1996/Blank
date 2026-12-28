@@ -25,17 +25,17 @@ blank.widget({
     const many = repos.length > 1;
     const room = Math.max(1, Math.floor({ small: 2, medium: 4, large: 10 }[blank.size] / good.length));
     const items = good.flatMap(({ repo, pulls, runs }) => {
-      const prefix = many ? repo.split('/')[1] + ' · ' : '';
+      const suffix = many ? ' · ' + repo.split('/')[1] : '';
       const shown = pulls.slice(0, Math.max(1, Math.ceil(room / 2))).map((pull) => ({
         icon: 'git-pull-request',
         title: pull.title,
-        detail: prefix + '#' + pull.number + ' · ' + (pull.draft ? 'borrador · ' : '') + blank.ago(pull.updated_at),
+        detail: '#' + pull.number + ' · ' + blank.ago(pull.updated_at) + (pull.draft ? ' · borrador' : '') + suffix,
         url: pull.html_url
       }));
       return shown.concat(runs.slice(0, room - shown.length).map((run) => ({
         status: run.conclusion || run.status,
         title: run.display_title || run.name,
-        detail: prefix + run.head_branch + ' · ' + blank.ago(run.created_at),
+        detail: blank.ago(run.created_at) + ' · ' + run.head_branch + suffix,
         url: run.html_url
       })));
     });

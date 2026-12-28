@@ -64,9 +64,9 @@ blank.widget({
     const rest = lists.flatMap((list) => list.slice(1)).sort(newest);
     const items = first.concat(rest).slice(0, limit)
       .sort(newest)
-      .map((story) => ({ title: story.title, detail: story.source + (story.date ? ' · ' + blank.ago(story.date) : ''), url: story.url }));
+      .map((story) => ({ title: story.title, detail: (story.date ? blank.ago(story.date) + ' · ' : '') + story.source, url: story.url }));
     const components = [blank.ui.list(items)];
     if (failed.length) components.push(blank.ui.caption('Sin respuesta de ' + failed.map((r) => new URL(link(r.line)).hostname).join(', ')));
-    return { components };
+    return { components, retry: failed.length ? 120 : 0 };
   }
 });

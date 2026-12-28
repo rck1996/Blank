@@ -48,17 +48,37 @@ internal fun BrowserActivity.createPage(tab: Tab, load: Boolean = true): WebView
         setSupportMultipleWindows(true)
     }
     applyAgent(page, tab.desktop)
+    applyTextSize(page)
     CookieManager.getInstance().setAcceptThirdPartyCookies(page, false)
     page.webViewClient = PageClient(this, tab)
     page.webChromeClient = PageChrome(this, tab)
     page.setDownloadListener { url, agent, disposition, mime, _ -> download(url, agent, disposition, mime) }
     page.setOnLongClickListener { linkMenu(page) }
     tab.view = page
-    if (load) tab.url?.let { page.loadUrl(it) }
+    tab.cleaner = PageCleaner(page, ::protects).apply { protectVideo(shieldOn, shieldExceptions) }
+    val state = tab.state
+    tab.state = null
+    if (load && (state == null || page.restoreState(state) == null)) tab.url?.let { page.loadUrl(it) }
     return page
 }
 
-internal fun BrowserActivity.applyAgent(page: WebView, desktop: Boolean) {
+/** Playing something, or holding text that has not been sent. */
+private const val IN_USE = "(function(){var i,e,m=document.querySelectorAll('video,audio');for(i=0;i<m.length;i++)if(!m[i].paused)return true;" +
+    "m=document.querySelectorAll('input,textarea,[contenteditable=true]');for(i=0;i<m.length;i++){e=m[i];" +
+    "if(e.isContentEditable?(e.textContent||'').trim():e.type==='hidden'?false:/^(checkbox|radio)$/.test(e.type)?e.checked!==e.defaultChecked:e.value!==e.defaultValue)return true;}return false})()"
+
+/** Releases the tabs that were left longest ago until only [keep] pages are loaded. Pages in use are left alone. */
+internal fun BrowserActivity.releaseTabs(keep: Int) {
+    val excess = tabs.count { it.view != null } - keep
+    if (excess <= 0) return
+    tabs.filter { it !== current && it.view != null && it.progress == 100 && it.error == null && it.url?.startsWith("https://") == true }
+        .sortedBy { it.usedAt }.take(excess).forEach { tab ->
+            val page = tab.view ?: return@forEach
+            page.evaluateJavascript(IN_USE) { answer -> if (answer == "false" && tab.view === page && tab !== current) tab.release() }
+        }
+}
+
+internal fun BlankActivity.applyAgent(page: WebView, desktop: Boolean) {
     val standard = android.webkit.WebSettings.getDefaultUserAgent(this)
     page.settings.userAgentString = if (desktop) {
         DESKTOP_AGENT.format(Regex("Chrome/([0-9.]+)").find(standard)?.groupValues?.get(1) ?: "130.0.0.0")
@@ -92,18 +112,25 @@ private class PageClient(private val activity: BrowserActivity, private val tab:
         val pageHost = tab.host
         if (!activity.protects(pageHost) || !activity.shield.blocks(host, pageHost, request.url.encodedPath.orEmpty())) return null
         tab.blocked.incrementAndGet()
+        tab.cleaner?.onBlocked(request.url.toString())
         activity.blockedTotal.incrementAndGet()
         return WebResourceResponse("text/plain", "UTF-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     }
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-        if (tab === activity.current) activity.sitePermissions.cancel(notify = true)
+        if (tab === activity.current) {
+            activity.sitePermissions.cancel(notify = true)
+            activity.closeReader()
+        }
         if (url != tab.failedUrl) tab.clearError()
         tab.url = url
         tab.host = Address.host(url)
         tab.blocked.set(0)
+        tab.cleaner?.reset()
         update()
     }
+
+    override fun onPageCommitVisible(view: WebView, url: String) { tab.cleaner?.start() }
 
     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
         if (tab.error == null) tab.url = url
@@ -118,10 +145,8 @@ private class PageClient(private val activity: BrowserActivity, private val tab:
         val script = activity.siteRules().optString(host)
         // evaluateJavascript is not subject to the page's own content policy.
         if (script.isNotEmpty()) view.evaluateJavascript("(function(){$script\n})()", null)
-        if (activity.protects(host)) {
-            view.evaluateJavascript(activity.adSlotsScript, null)
-            if (Address.displayHost(url) == "duckduckgo.com") view.evaluateJavascript(CLEAN_SEARCH, null)
-        }
+        tab.cleaner?.finish()
+        if (activity.protects(host) && Address.displayHost(url) == "duckduckgo.com") view.evaluateJavascript(CLEAN_SEARCH, null)
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -236,7 +261,9 @@ private fun BrowserActivity.openExternal(url: String, tab: Tab) {
     intent.component = null
     intent.selector = null
     intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-    confirm("Abrir otra app", "${Address.displayHost(tab.url)} quiere abrir un enlace fuera de blank.", "Abrir") {
+    // Some pages ask again and again.
+    if (externalDialog?.isShowing == true) return
+    externalDialog = confirm("Abrir otra app", "${Address.displayHost(tab.url)} quiere abrir un enlace fuera de blank.", "Abrir") {
         try { startActivity(intent) } catch (_: ActivityNotFoundException) {
             if (fallback != null) tab.load(fallback) else toast("No hay una app para este enlace")
         } catch (_: SecurityException) { toast("No se pudo abrir el enlace") }

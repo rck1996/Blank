@@ -76,7 +76,7 @@ public partial class MainWindow
 
     /// <summary>A widget that reads the network waits for its interval, also after closing blank. The others draw at once.</summary>
     private DateTime NextTime(string id) => widgets.Host(id).Length > 0 && widgets.LastTime(id) is { } last
-        ? last.UtcDateTime.AddSeconds(Math.Max(60, widgets.Interval(id))) : DateTime.UtcNow;
+        ? last.UtcDateTime.AddSeconds(Math.Max(60, widgets.NextDraw(id, widgets.Last(id)))) : DateTime.UtcNow;
 
     /// <summary>Brings the cards in line with the saved widgets. Those that stay keep what they show.</summary>
     private void RenderWidgets()
@@ -244,7 +244,7 @@ public partial class MainWindow
                     var value = JsonNode.Parse(payload)?["value"];
                     card.View.Show(value);
                     if (first) card.View.Appear(4, 200);
-                    Schedule(card);
+                    Schedule(card, value);
                     bool online = widgets.Host(id).Length > 0;
                     if (online && value is not null) widgets.Remember(id, value);
                     ShowFooter(card, null, online ? DateTimeOffset.Now : null);
@@ -266,16 +266,16 @@ public partial class MainWindow
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or InvalidCastException) { Fail(card, "Respuesta no válida"); }
     }
 
-    private void Schedule(WidgetCard card)
+    private void Schedule(WidgetCard card, JsonNode? value)
     {
-        int seconds = widgets.Interval(card.Id);
+        int seconds = widgets.NextDraw(card.Id, value);
         card.Due = seconds == 0 ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(seconds - 0.5);
     }
 
     private void Fail(WidgetCard card, string message)
     {
         card.Running = false;
-        card.Due = DateTime.UtcNow.AddSeconds(Math.Max(60, widgets.Interval(card.Id)));
+        card.Due = DateTime.UtcNow.AddSeconds(Math.Clamp(widgets.Interval(card.Id), 60, 300));
         if (!card.HasResult) card.View.Show(new JsonObject { ["components"] = new JsonArray(new JsonObject { ["type"] = "caption", ["text"] = message }) });
         ShowFooter(card, card.HasResult ? message : "No disponible", null);
     }

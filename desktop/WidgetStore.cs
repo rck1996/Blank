@@ -65,6 +65,12 @@ internal sealed class WidgetStore
     internal HashSet<string> Sites(string id) =>
         WidgetNetwork.Sites((this[id]?["settings"] as JsonObject)?.Select(setting => setting.Value?.ToString() ?? "") ?? []);
     internal int Interval(string id) => Math.Clamp((int)(this[id]?.Number("interval") ?? 0), 0, 3600);
+    /// <summary>Seconds until the next draw. A result with a part missing can ask for an earlier one.</summary>
+    internal int NextDraw(string id, JsonNode? result)
+    {
+        int interval = Interval(id), retry = (int)Math.Clamp((result as JsonObject)?.Number("retry") ?? 0, 0, 3600);
+        return retry > 0 && interval > 0 ? Math.Min(Math.Max(retry, 30), interval) : interval;
+    }
 
     internal void Add(JsonObject listed)
     {

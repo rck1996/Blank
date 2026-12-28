@@ -56,7 +56,7 @@ Widgets bring in something that your device does not already show. None of them 
 | Noticias | Headlines of the sites you choose, from their RSS or Atom feeds |
 | Seguimiento | Whether a price dropped or a page changed |
 | GitHub | Open pull requests and the latest run of each branch in public repositories |
-| Dólar, euro y UF | Today's values in Chile and the last month, from mindicador.cl |
+| Dólar y UF | Today's values in Chile and the last month, from mindicador.cl |
 | Notas | A note, saved as you type |
 
 The home screen holds up to eight. Drag them into place, and choose among three sizes in their menu. **Añadir a blank.home**, in the menu of any page, adds a shortcut or follows that channel, site, price or page.

@@ -4,7 +4,6 @@ import android.app.SearchManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
@@ -12,8 +11,6 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -36,9 +33,11 @@ class BrowserActivity : BlankActivity() {
     internal val sitePermissions by lazy { SitePermissions(this) }
     internal val shortcuts by lazy { LinkList(prefs, "shortcuts", MAX_SHORTCUTS) }
     internal val shield by lazy { Shield(assets.open("blocklist.txt").bufferedReader().use { it.readLines() }.asSequence()) }
-    internal val adSlotsScript by lazy { assets.open("ad-slots.js").bufferedReader().use { it.readText() } }
     @Volatile internal var shieldOn = true
     @Volatile internal var shieldExceptions: Set<String> = emptySet()
+    /** Call after changing [shieldOn] or [shieldExceptions]. */
+    internal fun shieldChanged() = tabs.forEach { it.cleaner?.protectVideo(shieldOn, shieldExceptions) }
+    internal var externalDialog: android.app.Dialog? = null
     internal val blockedTotal = AtomicLong()
     internal fun protects(host: String): Boolean = shieldOn && Shield.normalizeHost(host) !in shieldExceptions
     internal val selectedEngineId get() = prefs.getString("engine", null)
@@ -51,6 +50,10 @@ class BrowserActivity : BlankActivity() {
     private var closedTab: ClosedTab? = null
     internal val canReopenTab get() = closedTab != null
     internal var current: Tab? = null
+    /** The reading view that covers the current page, if it is open. */
+    internal var reader: android.webkit.WebView? = null
+        private set
+    private val activePage get() = reader ?: current?.view
     internal var screen = Screen.HOME
     private var returnToPage = false
     /** Runs when the visible screen is replaced: saves the editor, stops widgets. */
@@ -74,8 +77,6 @@ class BrowserActivity : BlankActivity() {
     private var syncing = false
     private var keyboard = false
 
-    internal var fullscreen: View? = null
-    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     internal var fileCallback: ValueCallback<Array<android.net.Uri>>? = null
     internal var documentResult: ((Int, android.net.Uri?) -> Unit)? = null
     internal var transferringGenerated = false
@@ -118,38 +119,9 @@ class BrowserActivity : BlankActivity() {
         root.addView(body, LinearLayout.LayoutParams(MATCH, 0, 1f))
         root.addView(chrome, LinearLayout.LayoutParams(MATCH, WRAP))
         buildChrome()
-        root.setOnApplyWindowInsetsListener { view, insets -> applyInsets(view, insets); insets }
         setContentView(root)
-        window.apply {
-            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(palette.background))
-            statusBarColor = Color.TRANSPARENT
-            navigationBarColor = Color.TRANSPARENT
-            isNavigationBarContrastEnforced = false
-            if (Build.VERSION.SDK_INT >= 30) {
-                setDecorFitsSystemWindows(false)
-                val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                insetsController?.setSystemBarsAppearance(if (palette.dark) 0 else light, light)
-            } else {
-                @Suppress("DEPRECATION")
-                decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                    if (palette.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            }
-        }
-        root.requestApplyInsets()
-    }
-
-    @Suppress("DEPRECATION")
-    private fun applyInsets(view: View, insets: WindowInsets) {
-        if (Build.VERSION.SDK_INT >= 30) {
-            val edges = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-            view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
-            keyboard = insets.isVisible(WindowInsets.Type.ime())
-        } else {
-            view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            keyboard = insets.systemWindowInsetBottom > insets.stableInsetBottom
-        }
         // Layout may be in progress here, so visibility changes wait for the next frame.
-        view.post { refreshChrome() }
+        edgeToEdge(root) { typing -> keyboard = typing; root.post { refreshChrome() } }
     }
 
     private fun buildChrome() {
@@ -190,6 +162,7 @@ class BrowserActivity : BlankActivity() {
             when {
                 address.hasFocus() -> address.setText("")
                 tab == null -> {}
+                reader != null -> closeReader()
                 tab.progress < 100 -> tab.view?.stopLoading()
                 else -> { tab.reload(); showPage() }
             }
@@ -236,12 +209,12 @@ class BrowserActivity : BlankActivity() {
             setHintTextColor(palette.muted)
             background = null
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setOnEditorActionListener { _, _, _ -> current?.view?.findNext(true); true }
+            setOnEditorActionListener { _, _, _ -> activePage?.findNext(true); true }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable) {
-                    val page = current?.view ?: return
+                    val page = activePage ?: return
                     page.setFindListener { active, total, _ -> matches.text = if (findField.text.isEmpty()) "" else if (total == 0) "0" else "${active + 1}/$total" }
                     page.findAllAsync(s.toString())
                 }
@@ -253,8 +226,8 @@ class BrowserActivity : BlankActivity() {
             setPadding(dp(16), 0, 0, 0)
             addView(findField, LinearLayout.LayoutParams(0, MATCH, 1f))
             addView(matches)
-            addView(iconButton(R.drawable.ic_chevron_up, "Anterior") { current?.view?.findNext(false) }, LinearLayout.LayoutParams(dp(44), dp(48)))
-            addView(iconButton(R.drawable.ic_chevron_down, "Siguiente") { current?.view?.findNext(true) }, LinearLayout.LayoutParams(dp(44), dp(48)))
+            addView(iconButton(R.drawable.ic_chevron_up, "Anterior") { activePage?.findNext(false) }, LinearLayout.LayoutParams(dp(44), dp(48)))
+            addView(iconButton(R.drawable.ic_chevron_down, "Siguiente") { activePage?.findNext(true) }, LinearLayout.LayoutParams(dp(44), dp(48)))
             addView(iconButton(R.drawable.ic_x, "Cerrar búsqueda") { closeFind() }, LinearLayout.LayoutParams(dp(44), dp(48)))
         }
         chrome.addView(findRow, LinearLayout.LayoutParams(MATCH, dp(48)).apply { setMargins(dp(16), dp(6), dp(16), dp(6)) })
@@ -271,7 +244,7 @@ class BrowserActivity : BlankActivity() {
         if (findRow.visibility != View.VISIBLE) return
         hideKeyboard()
         findField.setText("")
-        current?.view?.clearMatches()
+        activePage?.clearMatches()
         findRow.visibility = View.GONE
         root.requestFocus()
         refreshChrome()
@@ -297,8 +270,8 @@ class BrowserActivity : BlankActivity() {
         siteButton.contentDescription = if (page) "Protección de este sitio" else "Buscar"
         val loading = page && tab != null && tab.progress < 100
         addressAction.visibility = if (typing || page) View.VISIBLE else View.INVISIBLE
-        addressAction.setImageResource(if (typing || loading) R.drawable.ic_x else R.drawable.ic_rotate_cw)
-        addressAction.contentDescription = if (typing) "Borrar texto" else if (loading) "Detener" else "Recargar"
+        addressAction.setImageResource(if (typing || loading || reader != null) R.drawable.ic_x else R.drawable.ic_rotate_cw)
+        addressAction.contentDescription = if (typing) "Borrar texto" else if (reader != null) "Salir del modo lectura" else if (loading) "Detener" else "Recargar"
         progress.scaleX = if (loading) maxOf(5, tab!!.progress) / 100f else 0f
         val canGoForward = if (page) tab?.view?.canGoForward() == true else screen == Screen.HOME && tab?.url != null
         backButton.alpha = if (screen == Screen.HOME) .3f else 1f
@@ -395,6 +368,8 @@ class BrowserActivity : BlankActivity() {
         tabs.removeAt(index)
         if (current === tab) current = tabs.getOrNull(index) ?: tabs.lastOrNull()
         tab.destroy()
+        // Without this, a closed tab returns if Android stops the app before it is paused.
+        saveTabs()
         refreshChrome()
     }
 
@@ -414,6 +389,7 @@ class BrowserActivity : BlankActivity() {
     /** Swaps the visible screen. Every section goes through here so that leaving one always cleans up. */
     internal fun setScreen(next: Screen, view: View) {
         if (next != Screen.PAGE || view.parent !== body) sitePermissions.cancel(notify = true)
+        closeReader()
         captureCurrent()
         if (screen == Screen.PAGE && next != Screen.PAGE) current?.view?.onPause()
         if (next != screen) returnToPage = when {
@@ -439,6 +415,26 @@ class BrowserActivity : BlankActivity() {
         page.onResume()
         if (screen != Screen.PAGE || page.parent !== body) setScreen(Screen.PAGE, page)
         refreshError()
+        refreshChrome()
+        tab.usedAt = android.os.SystemClock.elapsedRealtime()
+        releaseTabs(LOADED_TABS)
+    }
+
+    internal fun showReader(view: android.webkit.WebView) {
+        closeFind()
+        closeReader()
+        reader = view
+        body.addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
+        suggestions?.bringToFront()
+        refreshChrome()
+    }
+
+    internal fun closeReader() {
+        val view = reader ?: return
+        closeFind()
+        reader = null
+        body.removeView(view)
+        view.destroy()
         refreshChrome()
     }
 
@@ -473,6 +469,7 @@ class BrowserActivity : BlankActivity() {
             findRow.visibility == View.VISIBLE -> closeFind()
             screen == Screen.HOME -> moveTaskToBack(true)
             screen != Screen.PAGE -> closeSection()
+            reader != null -> closeReader()
             tab?.view?.canGoBack() == true -> { tab.clearError(); refreshError(); tab.view?.goBack() }
             else -> home()
         }
@@ -480,41 +477,6 @@ class BrowserActivity : BlankActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = goBack()
-
-    // Fullscreen video
-
-    internal fun enterFullscreen(view: View, callback: WebChromeClient.CustomViewCallback) {
-        if (fullscreen != null) return callback.onCustomViewHidden()
-        fullscreen = view
-        fullscreenCallback = callback
-        view.setBackgroundColor(Color.BLACK)
-        (window.decorView as FrameLayout).addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        systemBars(false)
-    }
-
-    internal fun exitFullscreen() {
-        val view = fullscreen ?: return
-        fullscreen = null
-        (window.decorView as FrameLayout).removeView(view)
-        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        systemBars(true)
-        fullscreenCallback?.onCustomViewHidden()
-        fullscreenCallback = null
-    }
-
-    @Suppress("DEPRECATION")
-    private fun systemBars(visible: Boolean) {
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.insetsController?.apply {
-                systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                if (visible) show(WindowInsets.Type.systemBars()) else hide(WindowInsets.Type.systemBars())
-            }
-        } else {
-            val hidden = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-            window.decorView.apply { systemUiVisibility = if (visible) systemUiVisibility and hidden.inv() else systemUiVisibility or hidden }
-        }
-    }
 
     // State
 
@@ -554,6 +516,7 @@ class BrowserActivity : BlankActivity() {
 
     internal fun applyTheme() {
         val active = screen
+        closeReader()
         captureCurrent()
         leave?.invoke()
         leave = null
@@ -615,6 +578,14 @@ class BrowserActivity : BlankActivity() {
         super.onPause()
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Android is short of memory: better to load a page again than to lose the whole session.
+        @Suppress("DEPRECATION")
+        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_BACKGROUND) releaseTabs(1)
+    }
+
     override fun onStop() {
         saveDraft?.invoke()
         super.onStop()
@@ -627,11 +598,14 @@ class BrowserActivity : BlankActivity() {
         leave?.invoke()
         leave = null
         exitFullscreen()
+        closeReader()
         tabs.forEach { it.destroy() }
         super.onDestroy()
     }
 
     internal companion object {
+        /** Pages kept in memory at the same time, counting the visible one. */
+        private const val LOADED_TABS = 5
         const val REQUEST_OPEN = 701
         const val REQUEST_CREATE = 702
         const val REQUEST_UPLOAD = 703
