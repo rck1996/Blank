@@ -22,6 +22,9 @@ internal sealed class Sheet : Window
         Resources.MergedDictionaries.Add(owner.Resources);
         FontFamily = owner.FontFamily;
         WindowStyle = WindowStyle.None;
+        // Over a minimized window nobody would see the sheet, and the window could not be brought back until it was answered.
+        Native.Restore(owner);
+        owner.Activate();
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
