@@ -57,7 +57,12 @@ internal fun BrowserActivity.studio() {
 
     val fileName = oneLine(label(file, 15f, weight = 500))
     val editor = codeEditor(files.optString(file))
-    val preview = column()
+    val surface = WidgetSurface(this, object : WidgetSurface.Actions {
+        override fun open(url: String) = openInNewTab(url)
+        override fun event(id: String, value: Any) { runtime?.event(id, value) }
+        override fun configure() = toast("Podrás configurarlo cuando lo instales")
+    })
+    val preview = surface.view
     val console = label("", 12f, palette.muted).apply { typeface = Typeface.MONOSPACE; setTextIsSelectable(true) }
     val results = card { }
     val resultScroll = ScrollView(this).apply { visibility = View.GONE }
@@ -102,9 +107,9 @@ internal fun BrowserActivity.studio() {
         }
         runtime = WidgetRuntime(this, source, TemporaryStorage(), "", object : WidgetRuntime.Listener {
             private var entry: JSONObject? = null
-            override fun onReady(hasWidget: Boolean, name: String, interval: Int) {
+            override fun onReady(hasWidget: Boolean, name: String, interval: Int, settings: org.json.JSONArray) {
                 if (!hasWidget) {
-                    preview.removeAllViews()
+                    surface.clear()
                     preview.addView(label("Ejecución correcta. Este script no define un widget.", 14f, palette.muted))
                     return
                 }
@@ -112,12 +117,12 @@ internal fun BrowserActivity.studio() {
                 runtime?.render()
             }
             override fun onRender(value: Any) {
-                renderWidget(preview, value, ::openInNewTab) { id, data -> runtime?.event(id, data) }
+                surface.show(value)
                 val first = ready == null
                 ready = entry?.put("value", widgetText(value))
                 if (first) { preview.removeCallbacks(tick); preview.postDelayed(tick, maxOf(1, entry?.optInt("interval") ?: 1) * 1000L) }
             }
-            override fun onError(message: String) { if (ready == null) preview.removeAllViews(); log(message) }
+            override fun onError(message: String) { if (ready == null) surface.clear(); log(message) }
             override fun onLog(message: String) = log(message)
         })
     }
@@ -194,7 +199,12 @@ internal fun BrowserActivity.studio() {
     actions.addView(button("Instalar") {
         val entry = ready?.takeIf { it.optString("source") == editor.text.toString() } ?: return@button toast("Ejecuta el widget antes de instalarlo")
         val name = entry.optString("name")
-        confirm("¿Instalar $name?", "Aparecerá en tu inicio. Se ejecuta en este dispositivo, sin acceso a la red.", "Instalar") { if (installWidget(file, entry)) home() }
+        confirm("¿Instalar $name?", "Aparecerá en tu inicio. Se ejecuta en este dispositivo, sin acceso a la red.", "Instalar") {
+            // An update keeps the size, settings and permissions that were chosen before.
+            val kept = widgetLibrary().optJSONObject(file) ?: JSONObject()
+            entry.keys().forEach { kept.put(it, entry.get(it)) }
+            if (installWidget(file, kept)) home()
+        }
     }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(8) })
     actions.addView(button("Ejecutar", true) { run() }, LinearLayout.LayoutParams(0, WRAP, 1f))
     page.addView(actions)

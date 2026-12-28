@@ -21,15 +21,15 @@ Functional minimalism, lowercase typography, generous space, neutral surfaces an
 - The dark theme uses the same neutrals inverted. Orange never changes.
 - `Ui.kt` holds the palette, type and shared components. Screens should not define their own colors.
 
-## Alpha 0.16.2
+## Alpha 0.18
 
 | Section | What it does |
 | --- | --- |
-| **blank.** | Tabs with previews, address suggestions, find in page, desktop mode, downloads, uploads, fullscreen video, link menus |
-| **blank.home** | Editable shortcuts, widgets and notes |
+| **blank.** | Tabs with previews, address suggestions, find in page, desktop mode, downloads, uploads, fullscreen video, link menus, reading view, text size, saving links shared from other apps |
+| **blank.home** | Editable shortcuts and widgets that can be dragged into place: YouTube channels, news, prices and pages that change, GitHub, the Chilean peso and notes |
 | **blank.studio** | JavaScript editor with the same runtime as installed widgets, console and live preview |
 | **blank.extensions** | Local catalog, permissions and per-site scripts |
-| **blank.privacy** | Ad and tracker blocking by domain and endpoint, per-site exceptions, https only, data clearing |
+| **blank.privacy** | Ad and tracker blocking by domain and endpoint, per-site exceptions, EasyList element hiding, YouTube ad break removal, https only, data clearing |
 
 Bookmarks and history stay on the device. The search engine and theme can be changed in settings.
 **blank.search** is built into the Android browser. Open it from the home screen or main menu for Wikipedia and saved links. Configure a reachable HTTPS instance under **Ajustes → Buscador** to show Blank.search results inside the app. With no instance configured, web searches use Blank's selected search engine in the browser.
@@ -60,13 +60,13 @@ blank.widget({
 
 `blank.ui.list(items)` draws compact rows of `{ title, detail, status, url }`. Statuses such as `success`, `failure` and `in_progress` become icons, and rows with an https `url` open it. Returning an array of those objects does the same.
 
-The runtime also exposes `blank.ui.toggle`, `blank.ui.chart`, `blank.ui.list`, `blank.storage.get/set` and restricted `blank.fetch`. Installed widgets can be granted one supported read-only API: GitHub Actions, Open-Meteo forecasts or English Wikipedia. In Studio, storage is temporary and there is no network.
+The runtime also exposes `blank.ui.toggle`, `blank.ui.chart`, `blank.ui.list`, `blank.storage.get/set` and restricted `blank.fetch`. Installed widgets can be granted read-only access to one service. In Studio, storage is temporary and there is no network. [docs/widgets.md](docs/widgets.md) has the whole format, which Android and Windows share.
 
 ## Download
 
 [Android APK builds — GitHub Actions](https://github.com/rck1996/Blank/actions)
 
-Select a successful Android APK workflow and download the `blank-android-alpha` artifact. Extract the ZIP and install the APK on Android 10 or newer.
+Select a successful Android APK workflow and download the `blank-android-alpha` artifact. Extract the ZIP and install the APK on Android 10 or newer. `blank-android-debug` is the same app with WebView debugging.
 
 ## Development
 
@@ -74,7 +74,7 @@ Select a successful Android APK workflow and download the `blank-android-alpha` 
 - Android SDK 35; minimum SDK 29.
 - Main development branch: `main`.
 
-Build with Android Studio or run `gradle testDebugUnitTest assembleDebug` using a compatible Gradle installation.
+Build with Android Studio or run `gradle testDebugUnitTest assembleRelease` using a compatible Gradle installation.
 
 GitHub Actions signs APKs with the key in the `BLANK_KEYSTORE` repository secret (a base64 keystore). Without it, builds still work but cannot be installed over a previous version.
 
@@ -84,9 +84,11 @@ The first Windows version uses WinForms and Microsoft Edge WebView2. Its start s
 
 Open **Biblioteca** to filter, open or remove pages in **Favoritos** and **Historial**. Save a loaded page with the star in the address bar. Blank stores favorites and up to 250 distinct recent pages in the local Windows profile.
 
-Android and Windows use the same bundled ad and tracker rules and hide selected ad slots. On Windows, **Protección** shows the current page's blocked request count and lets you change protection for that site or the browser. Android offers per-site controls in the shield menu and a global switch in **blank.privacy**.
+Android and Windows use the same bundled ad and tracker rules. Windows hides selected ad slots; Android uses EasyList for that. On Windows, **Protección** shows the current page's blocked request count and lets you change protection for that site or the browser. Android offers per-site controls in the shield menu and a global switch in **blank.privacy**.
 
 Both browsers refresh the [HaGeZi Multi Light domain list](https://github.com/hagezi/dns-blocklists) every three days when launched with a stale cache. An unavailable feed leaves the validated cache and bundled rules in place. The YouTube rules cover selected ad slots and endpoints; video ads that share the video stream can still appear.
+
+On Android, element hiding rules come from [EasyList](https://easylist.to) by The EasyList authors, used under [CC BY-SA 3.0 or later](https://creativecommons.org/licenses/by-sa/3.0/). The phone downloads the list from easylist.to every four days and keeps only the hiding rules; `cosmetics.txt` covers the time before the first download. `Cosmetics.kt` parses them, `PageCleaner.kt` applies them, and `youtube.js` removes ad breaks from YouTube's player data. The last one depends on how YouTube works today and may stop working when it changes.
 
 Use **Privada** on Windows to open an isolated InPrivate window. Camera, microphone and approximate location requests in the regular Windows browser are prompted per HTTPS origin for one request. The download workflow asks where to save the file.
 

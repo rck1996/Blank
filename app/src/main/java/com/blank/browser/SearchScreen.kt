@@ -3,16 +3,21 @@ package com.blank.browser
 import android.app.Activity
 import android.app.Dialog
 import android.content.res.ColorStateList
-import android.content.res.Configuration
+import android.content.SharedPreferences
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
+import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -23,9 +28,9 @@ import android.widget.TextView
 import android.widget.Toast
 
 internal abstract class SearchScreen : Activity() {
-    private val dark by lazy {
-        resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    }
+    protected val prefs: SharedPreferences by lazy { getSharedPreferences("blank", MODE_PRIVATE) }
+    /** Follows the theme chosen in blank.'s settings, like every other screen. */
+    private val dark by lazy { usesDarkTheme(prefs) }
     protected val paper by lazy { if (dark) 0xff1a1a18.toInt() else 0xfff8f7f4.toInt() }
     protected val surface by lazy { if (dark) 0xff2a2a27.toInt() else 0xffeeede8.toInt() }
     protected val ink by lazy { if (dark) 0xfff8f7f4.toInt() else 0xff252522.toInt() }
@@ -33,6 +38,21 @@ internal abstract class SearchScreen : Activity() {
     protected val accent = 0xffe45d32.toInt()
     private val regular by lazy { resources.getFont(R.font.figtree_regular) }
     private val semibold by lazy { resources.getFont(R.font.figtree_semibold) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(if (dark) R.style.Blank_Dark else R.style.Blank_Light)
+        super.onCreate(savedInstanceState)
+        window.setBackgroundDrawable(ColorDrawable(paper))
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 30) {
+            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.decorView.windowInsetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
+        } else if (!dark) {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+    }
 
     protected fun dp(value: Int) = (value * resources.displayMetrics.density + .5f).toInt()
     protected fun cell(width: Int = MATCH, height: Int = WRAP, top: Int = 0) =
@@ -66,7 +86,7 @@ internal abstract class SearchScreen : Activity() {
         includeFontPadding = false
         maxLines = 1
         setAutoSizeTextTypeUniformWithConfiguration(20, 48, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-        contentDescription = "Blank.search"
+        contentDescription = "blank.search"
     }
 
     protected fun field(placeholder: String, limit: Int, value: String = "") = EditText(this).apply {

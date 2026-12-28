@@ -1,16 +1,17 @@
 package com.blank.browser
 
 import android.Manifest
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.pm.PackageManager
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
+import android.widget.LinearLayout
 import java.net.URI
 
 internal class SitePermissions(private val activity: BrowserActivity) {
     private data class Capability(val label: String, val permission: String)
     private class Prompt(val token: Any, val deny: () -> Unit) {
-        var dialog: AlertDialog? = null
+        var dialog: Dialog? = null
         var finish: (() -> Unit)? = null
         var canceled = false
     }
@@ -19,8 +20,8 @@ internal class SitePermissions(private val activity: BrowserActivity) {
     fun request(tab: Tab, request: PermissionRequest) {
         val resources = request.resources.mapNotNull { resource ->
             val capability = when (resource) {
-                PermissionRequest.RESOURCE_AUDIO_CAPTURE -> Capability("micrófono", Manifest.permission.RECORD_AUDIO)
-                PermissionRequest.RESOURCE_VIDEO_CAPTURE -> Capability("cámara", Manifest.permission.CAMERA)
+                PermissionRequest.RESOURCE_AUDIO_CAPTURE -> Capability("tu micrófono", Manifest.permission.RECORD_AUDIO)
+                PermissionRequest.RESOURCE_VIDEO_CAPTURE -> Capability("tu cámara", Manifest.permission.CAMERA)
                 else -> null
             }
             capability?.let { resource to it }
@@ -31,7 +32,7 @@ internal class SitePermissions(private val activity: BrowserActivity) {
     }
 
     fun geolocation(tab: Tab, rawOrigin: String, callback: GeolocationPermissions.Callback) {
-        val capability = Capability("ubicación aproximada", Manifest.permission.ACCESS_COARSE_LOCATION)
+        val capability = Capability("tu ubicación aproximada", Manifest.permission.ACCESS_COARSE_LOCATION)
         request(tab, rawOrigin, callback, listOf(capability), { callback.invoke(rawOrigin, false, false) }) {
             callback.invoke(rawOrigin, capability in it, false)
         }
@@ -68,14 +69,15 @@ internal class SitePermissions(private val activity: BrowserActivity) {
             proceed(false)
             return
         }
-        prompt.dialog = AlertDialog.Builder(activity)
-            .setTitle("Permiso del sitio")
-            .setMessage("$origin solicita ${capabilities.joinToString(" y ") { it.label }}.")
-            .setPositiveButton("Una vez") { _, _ -> proceed(false) }
-            .setNeutralButton("Recordar") { _, _ -> proceed(true) }
-            .setNegativeButton("Denegar") { _, _ -> cancel(token, notify = true) }
-            .setOnCancelListener { cancel(token, notify = true) }
-            .show()
+        prompt.dialog = activity.sheet("Permiso del sitio") { panel, dialog ->
+            val message = "${origin!!.removePrefix("https://")} quiere usar ${capabilities.joinToString(" y ") { it.label }}."
+            fun add(view: android.view.View, top: Int) =
+                panel.addView(view, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = activity.dp(top) })
+            add(activity.label(message, 14f, activity.palette.muted).apply { setPadding(activity.dp(8), 0, activity.dp(8), 0) }, 0)
+            add(activity.button("Permitir una vez", true) { dialog.dismiss(); proceed(false) }, 16)
+            add(activity.button("Permitir siempre en este sitio") { dialog.dismiss(); proceed(true) }, 8)
+            add(activity.button("Denegar") { dialog.cancel() }, 8)
+        }.apply { setOnCancelListener { cancel(token, notify = true) } }
     }
 
     fun cancel(token: Any? = null, notify: Boolean = false) {

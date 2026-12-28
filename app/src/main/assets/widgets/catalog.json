@@ -1,0 +1,215 @@
+{
+ "version": 3,
+ "widgets": [
+  {
+   "id": "youtube",
+   "name": "YouTube",
+   "detail": "Los vídeos nuevos de tus canales, sin cuenta ni recomendaciones",
+   "icon": "circle-play",
+   "size": "medium",
+   "interval": 900,
+   "host": "www.youtube.com",
+   "preview": {
+    "components": [
+     {
+      "type": "list",
+      "items": [
+       {
+        "title": "Una casa de madera junto al lago",
+        "detail": "hace 2 h · Taller Sur",
+        "image": "https://i.ytimg.com/",
+        "fresh": true
+       },
+       {
+        "title": "Pan de masa madre, paso a paso",
+        "detail": "hace 1 día · Cocina lenta",
+        "image": "https://i.ytimg.com/"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "news",
+   "name": "Noticias",
+   "detail": "Los titulares de las webs que elijas, por orden de llegada",
+   "icon": "newspaper",
+   "size": "medium",
+   "interval": 900,
+   "host": "*",
+   "preview": {
+    "components": [
+     {
+      "type": "list",
+      "items": [
+       {
+        "title": "El telescopio del norte estrena su primera imagen",
+        "detail": "hace 12 min · Ciencia al día"
+       },
+       {
+        "title": "Diez rutas cortas para este verano",
+        "detail": "hace 1 h · A pie"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "watch",
+   "name": "Seguimiento",
+   "detail": "Te dice si baja un precio o cambia una página",
+   "icon": "eye",
+   "size": "medium",
+   "interval": 1800,
+   "host": "*",
+   "preview": {
+    "components": [
+     {
+      "type": "list",
+      "items": [
+       {
+        "title": "Audífonos inalámbricos",
+        "detail": "Bajó de $59.990 hace 3 h",
+        "value": "$44.990",
+        "fresh": true
+       },
+       {
+        "title": "Fechas de matrícula",
+        "detail": "Sin cambios desde hace 6 días"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "github",
+   "name": "GitHub",
+   "detail": "Pull requests abiertas y cómo va cada compilación",
+   "icon": "git-pull-request",
+   "size": "medium",
+   "interval": 600,
+   "host": "api.github.com",
+   "preview": {
+    "components": [
+     {
+      "type": "caption",
+      "text": "usuario/proyecto · 2 PR abiertas"
+     },
+     {
+      "type": "list",
+      "items": [
+       {
+        "title": "Mejorar la búsqueda",
+        "detail": "#12 · hace 20 min",
+        "icon": "git-pull-request"
+       },
+       {
+        "title": "Mejorar la búsqueda",
+        "detail": "hace 18 min · busqueda",
+        "status": "success"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "indicators",
+   "name": "Dólar y UF",
+   "detail": "Dólar, euro, UF y UTM en Chile, con el último mes",
+   "icon": "trending-up",
+   "size": "medium",
+   "interval": 3600,
+   "host": "mindicador.cl",
+   "preview": {
+    "components": [
+     {
+      "type": "value",
+      "text": "$950,40",
+      "caption": "Dólar · ejemplo"
+     },
+     {
+      "type": "chart",
+      "style": "line",
+      "text": "Último mes",
+      "values": [
+       931,
+       934,
+       930,
+       936,
+       941,
+       939,
+       944,
+       942,
+       947,
+       946,
+       950.4
+      ],
+      "labels": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "notes",
+   "name": "Notas",
+   "detail": "Un lugar para escribir, siempre a mano",
+   "icon": "bookmark",
+   "size": "medium",
+   "interval": 0,
+   "host": "",
+   "preview": {
+    "components": [
+     {
+      "type": "note",
+      "id": "text",
+      "text": "Ideas para el sábado:\nmercado, cine, llamar a mamá"
+     }
+    ]
+   }
+  },
+  {
+   "id": "clock",
+   "name": "Reloj",
+   "detail": "La hora y la fecha, aquí o en otra ciudad",
+   "icon": "clock",
+   "size": "small",
+   "interval": 1,
+   "host": "",
+   "hidden": true
+  },
+  {
+   "id": "progress",
+   "name": "Progreso",
+   "detail": "Cuánto queda del día, la semana, el mes o el año",
+   "icon": "activity",
+   "size": "small",
+   "interval": 60,
+   "host": "",
+   "hidden": true
+  },
+  {
+   "id": "counter",
+   "name": "Contador",
+   "detail": "Suma, resta y recuerda",
+   "icon": "plus",
+   "size": "small",
+   "interval": 0,
+   "host": "",
+   "hidden": true
+  },
+  {
+   "id": "github-js",
+   "name": "GitHub Actions con JavaScript",
+   "detail": "Ejemplo de blank.fetch",
+   "icon": "code",
+   "size": "medium",
+   "interval": 60,
+   "host": "api.github.com",
+   "hidden": true
+  }
+ ]
+}

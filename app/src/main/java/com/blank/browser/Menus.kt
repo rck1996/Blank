@@ -9,7 +9,7 @@ internal fun BrowserActivity.mainMenu() {
         fun item(icon: Int, name: String, run: () -> Unit) = panel.addView(listRow(icon, name) { dialog.dismiss(); run() })
         val url = tab?.url
         if (tab != null && url != null) {
-            val quick = LinearLayout(this)
+            var quick = LinearLayout(this)
             fun action(icon: Int, name: String, on: Boolean, run: () -> Unit) {
                 val cell = column().apply {
                     gravity = Gravity.CENTER
@@ -29,18 +29,17 @@ internal fun BrowserActivity.mainMenu() {
             }
             action(R.drawable.ic_share_2, "Compartir", false) { share(url, tab.title) }
             action(R.drawable.ic_search, "Buscar", false) { openFind() }
+            panel.addView(quick)
+            quick = LinearLayout(this)
+            action(R.drawable.ic_book_open, "Lectura", reader != null) { if (reader != null) closeReader() else openReader() }
+            action(R.drawable.ic_a_large_small, "Texto", pageTextSize != 100) { textSheet() }
             action(R.drawable.ic_monitor, "Escritorio", tab.desktop) {
                 tab.desktop = !tab.desktop
                 tab.view?.let { applyAgent(it, tab.desktop) }
                 tab.reload()
             }
             panel.addView(quick)
-            item(R.drawable.ic_house, "Añadir a blank.home") {
-                if (shortcuts.contains(url)) return@item toast("Ya está en tus accesos")
-                if (shortcuts.all().size >= MAX_SHORTCUTS) return@item toast("Máximo de $MAX_SHORTCUTS accesos")
-                shortcuts.append(Link(tab.name, url))
-                toast("Añadida a tus accesos")
-            }
+            item(R.drawable.ic_house, "Añadir a blank.home") { followPage(tab, url) }
         }
         item(R.drawable.ic_plus, "Nueva pestaña") { newTab() }
         item(R.drawable.ic_search, "blank.search") {
@@ -58,6 +57,13 @@ internal fun BrowserActivity.mainMenu() {
     }
 }
 
+internal fun BrowserActivity.addShortcut(name: String, url: String) {
+    if (shortcuts.contains(url)) return toast("Ya está en tus accesos")
+    if (shortcuts.all().size >= MAX_SHORTCUTS) return toast("Máximo de $MAX_SHORTCUTS accesos")
+    shortcuts.append(Link(name, url))
+    toast("Añadida a tus accesos")
+}
+
 /** What the shield is doing on the current page. */
 internal fun BrowserActivity.siteSheet() {
     val tab = current ?: return
@@ -69,6 +75,7 @@ internal fun BrowserActivity.siteSheet() {
             panel.addView(switchRow("Protección en este sitio", "Desactívala si la página no funciona bien", host !in shieldExceptions) { on ->
                 shieldExceptions = if (on) shieldExceptions - host else shieldExceptions + host
                 prefs.edit().putStringSet("shield_off", shieldExceptions).apply()
+                shieldChanged()
                 refreshChrome()
                 tab.reload()
             }.apply { setPadding(dp(8), 0, dp(8), 0) })

@@ -11,8 +11,24 @@ android {
         applicationId 'com.blank.browser'
         minSdk 29
         targetSdk 35
-        versionCode 18
-        versionName '0.16.2-alpha'
+        versionCode 23
+        versionName '0.18.1-alpha'
+    }
+    signingConfigs {
+        debug {
+            // CI provides the fixed key here. Android's default location varies between machines.
+            def keystore = System.getenv('BLANK_KEYSTORE_FILE')
+            if (keystore) storeFile file(keystore)
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            // The same key as every earlier version, so that it installs over them.
+            signingConfig signingConfigs.debug
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
