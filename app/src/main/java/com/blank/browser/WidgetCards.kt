@@ -41,6 +41,9 @@ internal fun BlankActivity.installWidget(id: String, entry: JSONObject): Boolean
 internal fun BlankActivity.widgetSize(id: String, entry: JSONObject) =
     entry.optString("size").takeIf(WIDGET_SIZES::containsKey) ?: catalogItem(id)?.size ?: "medium"
 
+/** Results that must not reach the disk, kept only while the app is open. */
+internal val privateResults = HashMap<String, JSONObject>()
+
 /** What each running widget said it can be asked to configure. */
 internal val widgetSettings = HashMap<String, JSONArray>()
 
@@ -116,7 +119,10 @@ private fun BrowserActivity.widgetCard(id: String, entry: JSONObject, running: M
 /** Keeps one card alive: its script, its states and its last result. */
 internal class RunningWidget(private val activity: BrowserActivity, private val id: String, private val entry: JSONObject, private val source: String, private val card: LinearLayout, private val pages: PageReader) : WidgetRuntime.Listener {
     private val interval = entry.optInt("interval").coerceIn(0, 3600)
-    private val online = entry.optString("host").isNotEmpty()
+    // Mail is only for the widget that comes with the app, never for a script that somebody wrote.
+    private val host = entry.optString("host").takeIf { it != WidgetNetwork.MAIL || activity.catalogItem(id)?.host == it }.orEmpty()
+    private val isPrivate = host == WidgetNetwork.MAIL
+    private val online = host.isNotEmpty()
     private val surface = WidgetSurface(activity, object : WidgetSurface.Actions {
         override fun open(url: String) = activity.openInNewTab(url)
         override fun event(id: String, value: Any) { runtime?.event(id, value) }
@@ -154,11 +160,11 @@ internal class RunningWidget(private val activity: BrowserActivity, private val 
 
     private fun start() {
         ready = false
-        runtime = WidgetRuntime(activity, source, SavedStorage(activity.prefs, id), entry.optString("host"), this, activity.widgetSize(id, entry), entry.optJSONObject("settings") ?: JSONObject(), pages)
+        runtime = WidgetRuntime(activity, source, SavedStorage(activity.prefs, id), host, this, activity.widgetSize(id, entry), entry.optJSONObject("settings") ?: JSONObject(), pages)
     }
 
     private fun restore() {
-        val saved = try { JSONObject(activity.prefs.getString("widget_last:$id", null) ?: return) } catch (_: JSONException) { return }
+        val saved = if (isPrivate) privateResults[id] ?: return else try { JSONObject(activity.prefs.getString("widget_last:$id", null) ?: return) } catch (_: JSONException) { return }
         val value = saved.opt("value") ?: return
         last = value
         lastAt = saved.optLong("at")
@@ -230,13 +236,20 @@ internal class RunningWidget(private val activity: BrowserActivity, private val 
         val value = last ?: return
         // A cleared or removed widget must not come back from here.
         if (activity.widgetLibrary().has(id)) {
-            val text = JSONObject().put("at", lastAt).put("value", value).toString()
+            val result = JSONObject().put("at", lastAt).put("value", value)
+            if (isPrivate) { privateResults[id] = result; return }
+            val text = result.toString()
             if (text.length <= 40_000) activity.prefs.edit().putString("widget_last:$id", text).apply()
         }
     }
 }
 
 private fun BrowserActivity.refreshWidgets() { if (screen == Screen.EXTENSIONS) extensions() else home() }
+
+internal fun BlankActivity.forgetResult(id: String) {
+    privateResults.remove(id)
+    prefs.edit().remove("widget_last:$id").apply()
+}
 
 /** Stops the scripts, which save their last result on the way out. */
 private fun BrowserActivity.forgetRunning() {
@@ -319,7 +332,7 @@ internal fun BrowserActivity.configureWidget(id: String) {
             read.forEach { (key, value) -> next.put(key, value()) }
             // The last result belongs to the earlier settings.
             forgetRunning()
-            prefs.edit().remove("widget_last:$id").apply()
+            forgetResult(id)
             changeWidget(id) { it.put("settings", next) }
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
     }
@@ -341,7 +354,7 @@ internal fun BrowserActivity.widgetMenu(id: String, name: String) {
         val size = widgetSize(id, entry)
         options += BlankActivity.Option(R.drawable.ic_a_large_small, "Tamaño", WIDGET_SIZES[size]) {
             menu("Tamaño de $name", WIDGET_SIZES.map { (key, title) ->
-                BlankActivity.Option(null, title, selected = key == size) { forgetRunning(); prefs.edit().remove("widget_last:$id").apply(); changeWidget(id) { it.put("size", key) } }
+                BlankActivity.Option(null, title, selected = key == size) { forgetRunning(); forgetResult(id); changeWidget(id) { it.put("size", key) } }
             })
         }
     }
@@ -400,6 +413,7 @@ private fun BrowserActivity.clearWidgetData(id: String, removing: Boolean = fals
     val edit = prefs.edit()
     prefs.all.keys.filter { it.startsWith("ext:$id:") }.forEach { edit.remove(it) }
     edit.remove("widget_last:$id")
+    privateResults.remove(id)
     if (id == "notes" && !removing) edit.remove("note")
     edit.apply()
 }

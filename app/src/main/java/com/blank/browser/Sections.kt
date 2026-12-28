@@ -235,6 +235,7 @@ internal fun BrowserActivity.privacy() {
             confirm("¿Borrar los datos de los sitios?", "Se cerrará tu sesión en todas las páginas.", "Borrar") {
                 CookieManager.getInstance().apply { removeAllCookies(null); flush() }
                 WebStorage.getInstance().deleteAllData()
+                privateResults.clear()
                 WebView(this@privacy).apply { clearCache(true); destroy() }
                 toast("Datos borrados")
             }
