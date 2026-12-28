@@ -50,7 +50,8 @@ public partial class App : Application
         }
         if (instance.IsFirst) _ = instance.Listen(address => Dispatcher.BeginInvoke(() => Open(address)));
         new MainWindow(privateBrowsing: false, Address.Destination(given)).Show();
-        _ = Task.Run(DefaultBrowser.Refresh);
+        // A copy that is only being tried must not take the links of the one that is installed.
+        if (Environment.GetEnvironmentVariable("BLANK_PROFILE") is not { Length: > 0 }) _ = Task.Run(DefaultBrowser.Refresh);
     }
 
     /// <summary>Another program opened a link, or the person started blank. again.</summary>
