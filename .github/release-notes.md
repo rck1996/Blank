@@ -1,9 +1,7 @@
 Instaladores de blank. para Android y Windows. Es una versión alfa.
 
 **Novedades**
-- Widget de Gmail en las dos apps: correos sin leer, con remitente y asunto, usando la sesión que abras en blank. Solo lectura, y los correos no se guardan en el dispositivo.
-- Android: las sesiones abiertas ya no entran en las copias automáticas del teléfono.
-- Windows: los widgets que no reciben respuesta lo vuelven a intentar antes.
+- Windows: al cerrar una pestaña con su X, la ventana ya no se queda en blanco y muestra la siguiente.
 
 **Android 10 o posterior:** descarga `blank-android.apk`, ábrelo y permite la instalación si tu teléfono lo pregunta. Si ya tienes blank. con la misma firma, se actualiza y conserva tus datos.
 
