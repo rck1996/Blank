@@ -132,7 +132,8 @@ app.terminate()
 write_session(4)
 app, window = launch()
 expect("restored", "ocre")
-keys("^w^w^w")
+for _ in range(3):
+    keys("^w")
 expect("three in a row", "verde")
 app.terminate()
 

@@ -33,6 +33,8 @@ jobs:
           pip install --quiet pywinauto pillow
           reg add HKCU\Software\Microsoft\Accessibility /v TextScaleFactor /t REG_DWORD /d ${{ matrix.text }} /f
           python desktop/tests/smoke.py $env:LOCALAPPDATA/Programs/blank/Blank.Desktop.exe shots (${{ matrix.text }} / 100)
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python desktop/tests/tabs.py $env:LOCALAPPDATA/Programs/blank/Blank.Desktop.exe shots
       - name: Take the pictures of the README
         if: matrix.text == 100
         continue-on-error: true
@@ -73,30 +75,3 @@ jobs:
         with:
           name: blank-windows-gallery
           path: gallery
-  closing:
-    runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [released, new]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      - run: |
-          if ('${{ matrix.version }}' -eq 'new') { dotnet publish desktop -c Release -r win-x64 --self-contained -o blank }
-          else {
-            Invoke-WebRequest https://github.com/rck1996/Blank/releases/download/alpha-2/blank-windows-setup.exe -OutFile setup.exe
-            Start-Process ./setup.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
-            Copy-Item "$env:LOCALAPPDATA/Programs/blank" blank -Recurse
-          }
-          Set-DisplayResolution -Width 1600 -Height 900 -Force
-          pip install --quiet pywinauto pillow
-          python desktop/tests/tabs.py blank/Blank.Desktop.exe shots
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: closing-${{ matrix.version }}
-          path: shots
-          if-no-files-found: ignore
