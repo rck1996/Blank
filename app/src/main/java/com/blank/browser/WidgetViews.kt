@@ -23,7 +23,7 @@ private val widgetIcons = mapOf(
     "star" to R.drawable.ic_star, "activity" to R.drawable.ic_activity, "code" to R.drawable.ic_code, "plus" to R.drawable.ic_plus,
     "circle-play" to R.drawable.ic_circle_play, "newspaper" to R.drawable.ic_newspaper, "eye" to R.drawable.ic_eye,
     "git-pull-request" to R.drawable.ic_git_pull_request, "trending-up" to R.drawable.ic_trending_up,
-    "globe" to R.drawable.ic_globe, "bookmark" to R.drawable.ic_bookmark
+    "mail" to R.drawable.ic_mail, "globe" to R.drawable.ic_globe, "bookmark" to R.drawable.ic_bookmark
 )
 
 internal fun widgetIcon(name: String): Int? = widgetIcons[name]

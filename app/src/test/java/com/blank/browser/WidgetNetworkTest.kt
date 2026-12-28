@@ -44,6 +44,15 @@ class WidgetNetworkTest {
         assertThrows(IOException::class.java) { WidgetNetwork.get("https://c.example/", "*", settings) }
     }
 
+    @Test fun mailOnlyCoversTheInboxFeed() {
+        listOf(
+            "https://mail.google.com/mail/u/0/", "https://mail.google.com/mail/u/0/feed/atom?x=1", "https://mail.google.com/mail/u/0/feed/atom/all",
+            "https://accounts.google.com/mail/u/0/feed/atom", "http://mail.google.com/mail/u/0/feed/atom"
+        ).forEach { refused(it, "mail.google.com") }
+        assertFalse(WidgetNetwork.isChosen("https://mail.google.com/mail/u/0/feed/atom", "*", listOf("https://mail.google.com/")))
+        assertFalse("mail.google.com" in WidgetNetwork.hosts)
+    }
+
     @Test fun localAddressesArePrivate() {
         listOf("127.0.0.1", "10.0.0.1", "192.168.1.1", "169.254.1.1", "::1", "fd00::1").forEach { assertTrue(it, InetAddress.getByName(it).isPrivate()) }
         assertFalse(InetAddress.getByName("1.1.1.1").isPrivate())

@@ -16,6 +16,7 @@ internal class CatalogItem(data: JSONObject, val source: String) {
     val size: String = data.optString("size", "medium")
     val interval = data.optInt("interval")
     val host: String = data.optString("host")
+    val consent: String = data.optString("consent")
     val hidden = data.optBoolean("hidden")
     val preview: Any? = data.opt("preview")
 
@@ -79,7 +80,7 @@ private fun BrowserActivity.add(item: CatalogItem) {
 private fun BrowserActivity.allow(item: CatalogItem, run: () -> Unit) {
     // Without network access there is nothing to authorize.
     if (item.host.isEmpty()) return run()
-    confirm("¿Permitir conexión?", "${item.name} consultará ${WidgetNetwork.name(item.host)} mientras veas el inicio.", "Añadir", run)
+    confirm("¿Permitir conexión?", item.consent.ifEmpty { "${item.name} consultará ${WidgetNetwork.name(item.host)} mientras veas el inicio." }, "Añadir", run)
 }
 
 private fun BrowserActivity.addMonitor() {
@@ -122,7 +123,7 @@ private fun BrowserActivity.follow(id: String, setting: String, line: String) {
         else {
             entry.put("settings", settings.put(setting, (lines + line).joinToString("\n")))
             if (installWidget(id, entry)) {
-                prefs.edit().remove("widget_last:$id").apply()
+                forgetResult(id)
                 toast("Lo verás en ${item.name}, en tu inicio")
             }
         }
