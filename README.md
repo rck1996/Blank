@@ -8,6 +8,19 @@ A light, minimal and programmable browser for Android and Windows. It blocks ads
 
 Alpha: Android 0.18 and Windows 0.3. The interface is in Spanish.
 
+**[Download the installers for Android and Windows](https://github.com/rck1996/Blank/releases/latest)**
+
+<p align="center"><img src="docs/images/windows-inicio.png" alt="blank. on Windows: home screen with shortcuts and widgets" width="840"></p>
+
+<p align="center">
+  <img src="docs/images/android-inicio.png" alt="blank. on Android: home screen" width="200">
+  <img src="docs/images/android-widgets-oscuro.png" alt="blank. on Android: widgets in the dark theme" width="200">
+  <img src="docs/images/android-catalogo.png" alt="blank. on Android: widget catalog" width="200">
+  <img src="docs/images/android-studio.png" alt="blank. on Android: blank.studio" width="200">
+</p>
+
+<p align="center"><sub>Windows with public channels and pages, and Android with sample data.</sub></p>
+
 | | Android | Windows |
 | --- | --- | --- |
 | Tabs that come back when you open the app | ✓ | ✓ |
@@ -23,10 +36,15 @@ Alpha: Android 0.18 and Windows 0.3. The interface is in Spanish.
 
 ## Download
 
-Both apps are built by [GitHub Actions](https://github.com/rck1996/Blank/actions). Open the latest successful run on `main` and download its artifact. GitHub asks you to sign in for that.
+| | File | Requires |
+| --- | --- | --- |
+| **Android** | [blank-android.apk](https://github.com/rck1996/Blank/releases/latest/download/blank-android.apk) | Android 10 or newer |
+| **Windows** | [blank-windows-setup.exe](https://github.com/rck1996/Blank/releases/latest/download/blank-windows-setup.exe) | Windows 10 or 11, 64-bit |
 
-- **Android 10 or newer:** the *Android APK* workflow, artifact `blank-android-alpha`. Extract the ZIP and install the APK.
-- **Windows 10 or 11, 64-bit:** the *Windows desktop* workflow, artifact `blank-windows-alpha`. Extract the ZIP to a folder of its own and open `Blank.Desktop.exe`. It needs the Microsoft Edge WebView2 Runtime, which Windows 11 includes, and no .NET installation.
+- **Android:** open the APK and allow the installation if your phone asks.
+- **Windows:** the installer needs no administrator rights. It has no paid certificate yet, so Windows may say that it protected your PC: choose **Más información** and **Ejecutar de todas formas**. The app uses the Microsoft Edge WebView2 Runtime, which Windows 11 includes.
+
+Installing a newer version keeps your data. Builds of every change are in [GitHub Actions](https://github.com/rck1996/Blank/actions).
 
 ## Widgets
 
@@ -97,6 +115,11 @@ Private browsing keeps history, cookies and site data out of your profile. Websi
 
 ## Windows
 
+<p align="center">
+  <img src="docs/images/windows-pagina.png" alt="blank. on Windows: a page and three tabs" width="410">
+  <img src="docs/images/windows-catalogo.png" alt="blank. on Windows: widget catalog in the dark theme" width="410">
+</p>
+
 - **Tabs.** The strip appears with two or more. The next start brings them back and loads only the one in front, and tabs left alone for five minutes go to sleep. Links from other programs open in the window that is already there.
 - **Home.** Search field with suggestions from favorites and history, up to 12 shortcuts, widgets in up to six columns, and the protection summary.
 - **Descargas.** Files go to your Downloads folder, with progress in the toolbar and a list. Ajustes can ask where to save each one.
@@ -128,7 +151,9 @@ The main branch is `main`. Every push builds the Android app, and the Windows ap
 
 **Android:** use Android Studio, or run `gradle testDebugUnitTest assembleRelease` with a compatible Gradle installation. An APK that you build yourself cannot be installed over one from GitHub Actions.
 
-**Windows:** with the .NET 10 SDK, run `dotnet run --project desktop`. The workflow uses the published app on Windows with real pages, at two text sizes, through [desktop/tests/smoke.py](desktop/tests/smoke.py).
+**Windows:** with the .NET 10 SDK, run `dotnet run --project desktop`. The workflow uses the published app on Windows with real pages, at two text sizes, through [desktop/tests/smoke.py](desktop/tests/smoke.py). It also builds the installer from [desktop/installer.iss](desktop/installer.iss), and tries to install, update and uninstall with it.
+
+**Releases:** the *Release* workflow publishes the installers of two runs that passed on `main`.
 
 ### Design
 
