@@ -1,0 +1,7 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>…</title>
+<style>body{margin:0}div{height:100vh;display:grid;place-items:center;font:28px sans-serif;background:#dfe9df}</style>
+<div id="box">Tócame para ver a pantalla completa</div>
+<script>
+document.title = window.opener ? 'Abierta con enlace' : 'Abierta sin enlace';
+document.getElementById('box').onclick = e => document.fullscreenElement ? document.exitFullscreen() : e.target.requestFullscreen();
+</script></html>

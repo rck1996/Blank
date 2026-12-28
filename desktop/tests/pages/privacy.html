@@ -1,0 +1,11 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>…</title>
+<h1>Privacidad</h1><ins class="adsbygoogle" id="slot" style="display:block;height:90px;background:#ddd">Anuncio</ins>
+<script>
+const frame = document.createElement('iframe');
+frame.src = `http://localhost:${location.port}/cookie.html`;
+document.body.append(frame);
+onmessage = event => setTimeout(() => {
+  const hidden = getComputedStyle(document.getElementById('slot')).display === 'none';
+  document.title = `Cookies ${event.data}, hueco ${hidden ? 'oculto' : 'visible'}`;
+}, 2500);
+</script></html>

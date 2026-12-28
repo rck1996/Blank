@@ -1,0 +1,47 @@
+name: Release
+# Publishes the installers of two builds that already passed, so what people download is what was tested.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Name of the release, such as alpha-1
+        required: true
+      title:
+        description: Title
+        required: true
+      android_run:
+        description: Number of the Android APK run
+        required: true
+      windows_run:
+        description: Number of the Windows desktop run
+        required: true
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      TITLE: ${{ inputs.title }}
+      ANDROID_RUN: ${{ inputs.android_run }}
+      WINDOWS_RUN: ${{ inputs.windows_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that both builds passed on main
+        run: |
+          for run in "$ANDROID_RUN" "$WINDOWS_RUN"; do
+            test "$(gh run view "$run" --json conclusion,headBranch --jq '.conclusion + " " + .headBranch')" = "success main"
+          done
+      - name: Get the installers
+        run: |
+          gh run download "$ANDROID_RUN" --name blank-android-alpha --dir android
+          gh run download "$WINDOWS_RUN" --name blank-windows-setup --dir windows
+          mkdir files
+          mv android/*.apk files/blank-android.apk
+          mv windows/blank-windows-setup.exe files/
+          cd files && sha256sum * | tee ../SHA256SUMS.txt
+      - name: Publish
+        run: gh release create "$TAG" files/* SHA256SUMS.txt --title "$TITLE" --notes-file .github/release-notes.md --target "$GITHUB_SHA"
