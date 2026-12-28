@@ -648,7 +648,8 @@ public partial class MainWindow
         close.LostKeyboardFocus += (_, _) => close.Opacity = button.IsMouseOver ? 1 : 0;
         // Selecting on press, like other browsers, feels faster than waiting for the release.
         button.PreviewMouseLeftButtonDown += (_, _) => { if (!close.IsMouseOver && tab != current) Select(tab); };
-        button.Click += (_, _) => { if (tab != current) Select(tab); };
+        // The click of the close button comes up to here too, when its tab is already gone.
+        button.Click += (_, e) => { if (e.OriginalSource == button && tab != current) Select(tab); };
         button.MouseUp += (_, e) =>
         {
             if (e.ChangedButton != MouseButton.Middle) return;
