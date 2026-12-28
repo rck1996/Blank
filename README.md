@@ -121,7 +121,7 @@ Private browsing keeps history, cookies and site data out of your profile. Websi
   <img src="docs/images/windows-catalogo.png" alt="blank. on Windows: widget catalog in the dark theme" width="410">
 </p>
 
-- **Tabs.** The strip appears with two or more. The next start brings them back and loads only the one in front, and tabs left alone for five minutes go to sleep. Links from other programs open in the window that is already there.
+- **Tabs.** The strip appears with two or more. The next start brings them back and loads only the one in front, and tabs left alone for five minutes, or two if you prefer, go to sleep. Links from other programs open in the window that is already there.
 - **Home.** Search field with suggestions from favorites and history, up to 12 shortcuts, widgets in up to six columns, and the protection summary.
 - **Descargas.** Files go to your Downloads folder, with progress in the toolbar and a list. Ajustes can ask where to save each one.
 - **Biblioteca.** Favorites, and up to 250 recent pages.

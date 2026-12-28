@@ -114,7 +114,12 @@ internal sealed class AdShield
         return false;
     }
 
-    internal Task RefreshLists(bool allowDownload) => Task.WhenAll(domainList.Refresh(allowDownload), hidingList.Refresh(allowDownload));
+    internal async Task RefreshLists(bool allowDownload)
+    {
+        await Task.WhenAll(domainList.Refresh(allowDownload), hidingList.Refresh(allowDownload)).ConfigureAwait(false);
+        // Reading the lists leaves several times their size behind, and an app that is waiting would keep it for hours.
+        await Task.Run(() => GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true)).ConfigureAwait(false);
+    }
 
     internal void SetEnabled(bool enabled) => Save(preferences with { Enabled = enabled });
 

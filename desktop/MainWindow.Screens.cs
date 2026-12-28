@@ -434,6 +434,14 @@ public partial class MainWindow
         standard.Margin = new Thickness(0, 6, 0, 0);
         content.Children.Add(standard);
 
+        content.Children.Add(Section("Dormir las pestañas que no miras"));
+        content.Children.Add(Segments(
+            ("A los 2 minutos", settings.SleepMinutes == 2, () => Save(settings with { SleepMinutes = 2 })),
+            ("A los 5 minutos", settings.SleepMinutes != 2, () => Save(settings with { SleepMinutes = 5 }))));
+        var sleep = Ui.Text("Dormidas usan menos memoria, pero no avisan de mensajes nuevos. Las que suenan siguen despiertas.", 13, "Muted").Wrapped();
+        sleep.Margin = new Thickness(4, 10, 4, 0);
+        content.Children.Add(sleep);
+
         content.Children.Add(Section("Descargas"));
         var ask = Ui.RowContent(Ui.Icon("folder-open", 18), "Preguntar dónde guardar", "Si no, los archivos van a tu carpeta Descargas",
             Switch("Preguntar dónde guardar", settings.AskDownloads, on => Save(settings with { AskDownloads = on })));

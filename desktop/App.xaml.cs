@@ -34,6 +34,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // The interface is flat and mostly still, and a graphics driver takes hundreds of megabytes in the process that
+        // loads it. Pages are not affected: their engine draws them in a process of its own.
+        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
         // The interface is in Spanish, so its dates and numbers are too, also when Windows is in another language.
         if (CultureInfo.CurrentCulture.TwoLetterISOLanguageName != "es")
             CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("es");

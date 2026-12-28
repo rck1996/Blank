@@ -5,7 +5,7 @@
 
 It uses its own profile, so it never touches yours.
 """
-import functools, http.server, os, pathlib, subprocess, sys, tempfile, threading, time, urllib.request
+import functools, http.server, json, os, pathlib, subprocess, sys, tempfile, threading, time, urllib.request
 
 from PIL import ImageGrab
 from pywinauto import Desktop, keyboard, mouse
@@ -213,6 +213,8 @@ keys("{ESC}")
 
 click("Menú")
 click("Ajustes")
+press("A los 2 minutos")
+wait("the time before tabs sleep is saved", lambda: json.loads((pathlib.Path(environment["BLANK_PROFILE"]) / "settings.json").read_text("utf-8")).get("SleepMinutes") == 2, 5)
 click("Ampliar")
 wait("page size changes", lambda: control("110 %", "Text"))
 keys("{ESC}")
@@ -284,7 +286,14 @@ press("Configurar")
 keys("@ChromeDevs{TAB}")
 shot("13-youtube-settings")
 click("Guardar")
-wait("the videos arrive", lambda: text("@ChromeDevs") is None and text("hace "), 25)
+# YouTube turns some of GitHub's computers away. Only then may the widget go without videos, and it has to say so.
+if wait("the videos arrive, or can be tried again", lambda: text("@ChromeDevs") is None and text("hace ") or control_with("Reintentar"), 40) and not text("hace "):
+    print("widgets:", ascii([item.window_text() for item in windows()[0].descendants(control_type="Text")]), flush=True)
+    if answers("https://www.youtube.com/@ChromeDevs") and answers("https://www.youtube.com/feeds/videos.xml?channel_id=UCnUYZLuoy1rq1aVMwx4aTzw"):
+        press(control_with("Reintentar").window_text())
+        wait("the videos arrive, because YouTube answers", lambda: text("hace "), 25)
+    else:
+        print("::warning::YouTube did not answer")
 time.sleep(2)
 shot("13-widgets")
 mouse.scroll(coords=(box.left + 60, middle[1]), wheel_dist=-6)

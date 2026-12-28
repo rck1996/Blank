@@ -30,11 +30,13 @@ jobs:
       - name: Try the app
         run: |
           Set-DisplayResolution -Width 1600 -Height 900 -Force
-          pip install --quiet pywinauto pillow
+          pip install --quiet pywinauto pillow psutil
           reg add HKCU\Software\Microsoft\Accessibility /v TextScaleFactor /t REG_DWORD /d ${{ matrix.text }} /f
           python desktop/tests/smoke.py $env:LOCALAPPDATA/Programs/blank/Blank.Desktop.exe shots (${{ matrix.text }} / 100)
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python desktop/tests/tabs.py $env:LOCALAPPDATA/Programs/blank/Blank.Desktop.exe shots
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python desktop/tests/memory.py $env:LOCALAPPDATA/Programs/blank/Blank.Desktop.exe
       - name: Take the pictures of the README
         if: matrix.text == 100
         continue-on-error: true

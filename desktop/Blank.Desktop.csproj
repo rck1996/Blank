@@ -8,13 +8,14 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>Blank.Desktop</RootNamespace>
     <AssemblyName>Blank.Desktop</AssemblyName>
-    <Version>0.4.1</Version>
+    <Version>0.4.2</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>Resources/blank.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
     <InvariantGlobalization>false</InvariantGlobalization>
     <TieredPGO>false</TieredPGO>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
   <!-- Published builds are compiled ahead of time, so the window opens without waiting for the JIT. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">
