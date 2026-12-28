@@ -213,7 +213,7 @@ keys("{ESC}")
 
 click("Menú")
 click("Ajustes")
-click("A los 2 minutos")
+press("A los 2 minutos")
 wait("the time before tabs sleep is saved", lambda: json.loads((pathlib.Path(environment["BLANK_PROFILE"]) / "settings.json").read_text("utf-8")).get("SleepMinutes") == 2, 5)
 click("Ampliar")
 wait("page size changes", lambda: control("110 %", "Text"))
