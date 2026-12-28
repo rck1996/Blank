@@ -52,7 +52,13 @@ public partial class MainWindow
 
     private FlatButton MenuItem(string icon, string title, string? keys, Action action)
     {
-        var item = Ui.Row(Ui.Icon(icon, 17), title, null, keys is null ? null : Ui.Text(keys, 12, "Muted"), () => { ClosePopup(); action(); }, 40);
+        var item = Ui.Row(Ui.Icon(icon, 17), title, null, keys is null ? null : Ui.Text(keys, 12, "Muted"), () =>
+        {
+            ClosePopup();
+            // What this opens under the same button is not a second click on it.
+            popupOwner = null;
+            action();
+        }, 40);
         item.Radius = new CornerRadius(10);
         return item;
     }
