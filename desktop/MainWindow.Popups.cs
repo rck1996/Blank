@@ -128,8 +128,8 @@ public partial class MainWindow
         if (shield.HadSettingsError)
             panel.Children.Add(Ui.Text("No se pudieron leer los ajustes guardados.", 12.5, "Orange").Wrapped());
         var toggle = Switch("Protección en este sitio", shield.Protects(host), enabled => ChangeProtection(() => shield.SetException(host, !enabled)));
-        toggle.IsEnabled = shield.Enabled && !privateBrowsing;
-        var row = Ui.RowContent(Ui.Icon(shield.Protects(host) ? "shield" : "shield-off"), "Protección", Address.Display(page), toggle);
+        toggle.IsEnabled = shield.Enabled && !privateBrowsing && !shield.HasNoAds(host);
+        var row = Ui.RowContent(Ui.Icon(shield.Protects(host) ? "shield" : "shield-off"), "Protección", shield.HasNoAds(host) ? "Tu cuenta Premium no tiene anuncios" : Address.Display(page), toggle);
         row.Height = 56;
         row.Margin = new Thickness(0, 14, 0, 0);
         panel.Children.Add(row);

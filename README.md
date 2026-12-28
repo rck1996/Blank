@@ -90,7 +90,7 @@ Widgets are drawn again after each event, and every `interval` seconds if they s
 
 - **Ads and trackers.** Requests are blocked by domain and address with a bundled list and the [HaGeZi Multi Light](https://github.com/hagezi/dns-blocklists) list, refreshed every three days.
 - **Empty ad slots.** Hidden with the element rules of [EasyList](https://easylist.to), by The EasyList authors, used under [CC BY-SA 3.0 or later](https://creativecommons.org/licenses/by-sa/3.0/). Each app downloads the list every four days and keeps only the hiding rules.
-- **YouTube ad breaks.** Removed from the description of each video before it plays. This depends on how YouTube works today and may stop working when it changes.
+- **YouTube ad breaks.** Removed from the description of each video before it plays. This depends on how YouTube works today and may stop working when it changes. With a Premium account, the Windows app leaves YouTube untouched.
 - **Third-party cookies.** Blocked.
 - **https.** Android only opens https. Windows tries https first, and falls back to http if the site does not offer it.
 - **Permissions.** Camera, microphone and location are asked by site.

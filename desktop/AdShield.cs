@@ -3,12 +3,12 @@ using System.Text.Json;
 
 namespace Blank.Desktop;
 
-internal sealed record ShieldPreferences(bool Enabled, string[] Exceptions);
+internal sealed record ShieldPreferences(bool Enabled, string[] Exceptions, bool YouTubePremium = false);
 
 /// <summary>Decides what blank.privacy blocks and hides: bundled rules, plus two public lists that stay up to date.</summary>
 internal sealed class AdShield
 {
-    private readonly string settings;
+    private readonly string? settings;
     private readonly Task<BundledRules> bundled = Task.Run(BundledRules.Load);
     private readonly PublicList domainList, hidingList;
     private ShieldPreferences preferences = new(true, []);
@@ -60,13 +60,13 @@ internal sealed class AdShield
     internal Cosmetics Cosmetics => Volatile.Read(ref cosmetics) ?? bundled.Result.Cosmetics;
 
     /// <summary>Runs before the code of every page, and only does something on YouTube.</summary>
-    internal string? YouTubeScript => !Enabled ? null :
+    internal string? YouTubeScript => !Enabled || YouTubePremium ? null :
         @"if (/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) " + bundled.Result.YouTubeScript +
         "(" + JsonSerializer.Serialize(preferences.Exceptions, ProfileJson.Default.StringArray) + ");";
 
     internal AdShield(string profile, bool privateBrowsing = false)
     {
-        settings = Path.Combine(profile, "shield.json");
+        settings = privateBrowsing ? null : Path.Combine(profile, "shield.json");
         domainList = new("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/light-onlydomains.txt",
             Path.Combine(profile, "shield-domains.txt"), 3, line => line.Length <= 253 && IsDomain(line), 200_000,
             lines => Volatile.Write(ref onlineDomains, lines.Select(line => line.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal)));
@@ -74,7 +74,7 @@ internal sealed class AdShield
         hidingList = new("https://easylist.to/easylist/easylist.txt",
             Path.Combine(profile, "shield-hiding.txt"), 4, Cosmetics.Relevant, 100_000,
             lines => Volatile.Write(ref cosmetics, new Cosmetics(bundled.Result.Hiding.Concat(lines))));
-        if (privateBrowsing || !File.Exists(settings)) return;
+        if (settings is null || !File.Exists(settings)) return;
         try
         {
             var saved = JsonSerializer.Deserialize(File.ReadAllText(settings), ProfileJson.Default.ShieldPreferences);
@@ -87,7 +87,13 @@ internal sealed class AdShield
     }
 
     internal bool IsExcepted(string host) => preferences.Exceptions.Contains(NormalizeHost(host), StringComparer.Ordinal);
-    internal bool Protects(string host) => Enabled && !IsExcepted(host);
+    internal bool Protects(string host) => Enabled && !IsExcepted(host) && !HasNoAds(host);
+
+    /// <summary>Whether YouTube last showed a Premium account. It has no ads to remove, so blank. leaves its player alone.</summary>
+    internal bool YouTubePremium => preferences.YouTubePremium;
+    internal bool HasNoAds(string host) => YouTubePremium && IsYouTube(host);
+    internal static bool IsYouTube(string host) => NormalizeHost(host) is var name && (name == "youtube.com" || name.EndsWith(".youtube.com", StringComparison.Ordinal));
+    internal void SetYouTubePremium(bool premium) => Save(preferences with { YouTubePremium = premium });
 
     internal bool Blocks(Uri request, string pageHost)
     {
@@ -121,7 +127,7 @@ internal sealed class AdShield
 
     private void Save(ShieldPreferences updated)
     {
-        ProfileFiles.SaveText(settings, JsonSerializer.Serialize(updated, ProfileJson.Default.ShieldPreferences));
+        if (settings is not null) ProfileFiles.SaveText(settings, JsonSerializer.Serialize(updated, ProfileJson.Default.ShieldPreferences));
         preferences = updated;
         HadSettingsError = false;
     }

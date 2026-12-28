@@ -6,7 +6,7 @@
 import json, os, pathlib, subprocess, sys, tempfile, time
 
 from PIL import Image, ImageDraw, ImageGrab
-from pywinauto import Desktop
+from pywinauto import Desktop, mouse
 
 exe, folder = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2])
 folder.mkdir(parents=True, exist_ok=True)
@@ -53,6 +53,19 @@ def press(app, name):
     raise SystemExit(f"There is no button named {name}")
 
 
+def fill(app):
+    """Waits for the widgets, and asks again for the ones whose service did not answer."""
+    mouse.move(coords=(5, 5))
+    time.sleep(20)
+    for _ in range(4):
+        failed = [item for window in windows(app) for item in window.descendants(control_type="Button") if "Reintentar" in item.window_text()]
+        if not failed:
+            return
+        for item in failed:
+            item.invoke()
+        time.sleep(15)
+
+
 def picture(app, name):
     window = max(windows(app), key=lambda w: w.rectangle().width() * w.rectangle().height())
     box = window.rectangle()
@@ -65,7 +78,7 @@ def picture(app, name):
 
 
 app = start("light")
-time.sleep(25)
+fill(app)
 picture(app, "inicio")
 app.terminate()
 
@@ -75,7 +88,7 @@ picture(app, "pagina")
 app.terminate()
 
 app = start("dark")
-time.sleep(25)
+fill(app)
 picture(app, "inicio-oscuro")
 press(app, "Añadir widget")
 time.sleep(2)

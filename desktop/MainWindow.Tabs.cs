@@ -357,6 +357,7 @@ public partial class MainWindow
                 tab.Title = core.DocumentTitle;
             }
             if (e.IsSuccess) KeepHidingAds(tab, core);
+            if (e.IsSuccess) CheckPremium(tab, core);
             if (e.IsSuccess && Address.TryWebUri(core.Source, out var source))
             {
                 tab.Loaded = source;
@@ -497,6 +498,31 @@ public partial class MainWindow
             await Task.Delay(TimeSpan.FromSeconds(seconds));
             if (tab.Closed || tab.Navigation != navigation) return;
             if (tab.View?.Visibility == Visibility.Visible) HideAds(tab, core, site: false);
+        }
+    }
+
+    /// <summary>The logo of YouTube says whether the account has Premium. The answer is kept, so later pages start untouched.</summary>
+    private async void CheckPremium(Tab tab, CoreWebView2 core)
+    {
+        if (!shield.Enabled || tab.Address is not { } page || AdShield.NormalizeHost(page.IdnHost) != "www.youtube.com") return;
+        try
+        {
+            string logo = await core.ExecuteScriptAsync("window.ytInitialData?.topbar?.desktopTopbarRenderer?.logo?.topbarLogoRenderer?.iconImage?.iconType || ''");
+            bool premium = logo == "\"YOUTUBE_PREMIUM_LOGO\"";
+            // A page without a logo says nothing about the account.
+            if (logo is "\"\"" or "null" || premium == shield.YouTubePremium) return;
+            shield.SetYouTubePremium(premium);
+            Refresh();
+            foreach (var other in tabs.ToArray())
+            {
+                if (other.Core is not { } open) continue;
+                if (other.Address is { } address && AdShield.IsYouTube(address.IdnHost)) ReloadProtected(other, open);
+                else await UpdateVideoScript(other, open);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException or IOException or UnauthorizedAccessException)
+        {
+            // The next page of YouTube tries again.
         }
     }
 
