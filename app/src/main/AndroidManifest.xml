@@ -16,6 +16,8 @@
     </queries>
 
     <application
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="blank."
         android:theme="@style/Blank.Light"
