@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own copies: what the person made and chose. Never sessions, cookies or page data, and history only goes from phone to phone. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="blank.xml"/>
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="blank.xml"/>
+        <include domain="sharedpref" path="blank_history.xml"/>
+    </device-transfer>
+</data-extraction-rules>

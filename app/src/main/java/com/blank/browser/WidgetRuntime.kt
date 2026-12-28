@@ -191,6 +191,9 @@ internal class WidgetRuntime(context: Context, source: String, private val stora
 internal object WidgetNetwork {
     /** The sites that the person wrote in the widget's settings. */
     const val CHOSEN = "*"
+    /** Only for the catalog's own Gmail widget: it reads with the session that is open in the browser. */
+    const val MAIL = "mail.google.com"
+    private val mailPath = Regex("/mail/u/[0-9]/feed/atom")
     private val paths = mapOf(
         "api.github.com" to mapOf("api.github.com" to Regex("/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(actions/runs|pulls)")),
         "www.youtube.com" to mapOf("www.youtube.com" to Regex("/feeds/videos\\.xml|/@[^/]+")),
@@ -211,6 +214,12 @@ internal object WidgetNetwork {
             if (!isChosen(raw, allowed, written)) throw IOException("URL no autorizada")
             return read(uri, redirects = 5)
         }
+        if (allowed == MAIL) {
+            if (uri.host != MAIL || !mailPath.matches(uri.rawPath) || uri.rawQuery != null) throw IOException("URL no autorizada")
+            // The script never sees the cookies, and no redirect can take them elsewhere.
+            val cookies = android.webkit.CookieManager.getInstance().getCookie(raw) ?: throw IOException("HTTP 401")
+            return read(uri, cookies = cookies)
+        }
         val path = paths[allowed]?.get(uri.host) ?: throw IOException("URL no autorizada")
         if (!path.matches(uri.rawPath)) throw IOException("URL no autorizada")
         return read(uri)
@@ -219,7 +228,7 @@ internal object WidgetNetwork {
     /** Whether [raw] belongs to a site that is [written] in the settings. */
     fun isChosen(raw: String, allowed: String, written: List<String>): Boolean {
         val host = runCatching { secure(raw).host }.getOrNull() ?: return false
-        return allowed == CHOSEN && written.any { text ->
+        return allowed == CHOSEN && host != MAIL && written.any { text ->
             text.lineSequence().any { address.matchEntire(it.trim())?.groupValues?.get(1).equals(host, ignoreCase = true) }
         }
     }
@@ -236,20 +245,22 @@ internal object WidgetNetwork {
         return uri
     }
 
-    /** Reads a public address without cookies. Redirects are only followed to other public https addresses. */
-    fun read(start: URI, accept: String = "*/*", token: String? = null, redirects: Int = 0): String {
+    /** Reads an address, without cookies unless they are given. Redirects are only followed to other public https addresses. */
+    fun read(start: URI, accept: String = "*/*", token: String? = null, redirects: Int = 0, cookies: String? = null): String {
         var uri = start
         repeat(redirects + 1) {
             if (redirects > 0 && java.net.InetAddress.getAllByName(uri.host).any { it.isPrivate() }) throw IOException("URL no autorizada")
             val connection = uri.toURL().openConnection() as HttpsURLConnection
             try {
                 connection.instanceFollowRedirects = false
+                connection.useCaches = false
                 connection.connectTimeout = 8000
                 connection.readTimeout = 8000
                 connection.setRequestProperty("User-Agent", "blank-browser")
                 connection.setRequestProperty("Accept", accept)
                 connection.setRequestProperty("Accept-Language", "es")
                 token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+                cookies?.let { connection.setRequestProperty("Cookie", it) }
                 val next = connection.getHeaderField("Location")
                 when {
                     connection.responseCode == 200 -> return decode(connection.inputStream.use { limited(it) }, connection.contentType)
