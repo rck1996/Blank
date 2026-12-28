@@ -14,6 +14,8 @@ internal sealed class WidgetStore
     private const int MaxKeys = 32, MaxKey = 100, MaxValue = 8192, MaxNote = 32_000;
     private readonly string path;
     private JsonObject data = [];
+    /// <summary>The last results that must not reach the disk.</summary>
+    private readonly Dictionary<string, JsonObject> unsaved = [];
 
     internal WidgetStore(string path) => this.path = path;
 
@@ -60,7 +62,9 @@ internal sealed class WidgetStore
     internal string Source(string id) => Listed(id) is null ? this[id]?.Text("source") ?? "" : Asset(id + ".js");
     internal string Size(string id) => this[id]?.Text("size") is "small" or "medium" or "large" ? this[id]!.Text("size")
         : Listed(id)?.Text("size") is { Length: > 0 } size ? size : "medium";
-    internal string Host(string id) => this[id]?.Flag("networkRevoked") == true ? "" : this[id]?.Text("host") ?? "";
+    internal string Host(string id) => this[id]?.Flag("networkRevoked") == true ? ""
+        : this[id]?.Text("host") is { } host && (host != WidgetNetwork.Mail || id == "gmail") ? host : "";
+    internal bool IsMail(string id) => Host(id) == WidgetNetwork.Mail;
     /// <summary>The sites that the person wrote in the settings, the only ones that the "*" permission reaches.</summary>
     internal HashSet<string> Sites(string id) =>
         WidgetNetwork.Sites((this[id]?["settings"] as JsonObject)?.Select(setting => setting.Value?.ToString() ?? "") ?? []);
@@ -105,6 +109,7 @@ internal sealed class WidgetStore
         data["widgets_order"] = new JsonArray([.. order.Select(item => (JsonNode)item)]);
         foreach (string key in Keys(id).ToList()) data.Remove(key);
         data.Remove("last:" + id);
+        unsaved.Remove(id);
         Save();
     }
 
@@ -128,21 +133,31 @@ internal sealed class WidgetStore
     }
 
     /// <summary>The last result of a widget that reads the network, shown at once the next time.</summary>
-    internal JsonNode? Last(string id) => (data["last:" + id] as JsonObject)?["value"];
+    internal JsonNode? Last(string id) => LastResult(id)?["value"];
+    private JsonObject? LastResult(string id) => unsaved.GetValueOrDefault(id) ?? data["last:" + id] as JsonObject;
     internal DateTimeOffset? LastTime(string id) =>
-        (data["last:" + id] as JsonObject)?.Number("time") is > 0 and var time ? DateTimeOffset.FromUnixTimeSeconds((long)time) : null;
+        LastResult(id)?.Number("time") is > 0 and var time ? DateTimeOffset.FromUnixTimeSeconds((long)time) : null;
 
     internal void Remember(string id, JsonNode value)
     {
-        data["last:" + id] = new JsonObject { ["time"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ["value"] = value.DeepClone() };
+        var last = new JsonObject { ["time"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ["value"] = value.DeepClone() };
+        if (IsMail(id))
+        {
+            unsaved[id] = last;
+            return;
+        }
+        data["last:" + id] = last;
         Save();
     }
 
     /// <summary>Makes the next look at the home screen ask again. The result stays until there is a new one.</summary>
     internal void Expire(string id)
     {
-        if (data["last:" + id] is JsonObject last) last["time"] = 0;
+        if (LastResult(id) is { } last) last["time"] = 0;
     }
+
+    /// <summary>For when the sessions of the browser are closed.</summary>
+    internal void ForgetMail() => unsaved.Clear();
 
     private void Save()
     {

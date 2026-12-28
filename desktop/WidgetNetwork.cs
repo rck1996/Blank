@@ -16,6 +16,8 @@ internal static partial class WidgetNetwork
 {
     /// <summary>The permission to read the sites in the widget's own settings.</summary>
     internal const string AnySite = "*";
+    /// <summary>The unread mail of the session that is open in blank. Only the Gmail widget of the catalog can have it.</summary>
+    internal const string Mail = "mail.google.com";
     private const int MaxBody = 4 * 1024 * 1024, MaxRedirects = 5;
     private static readonly HttpClient Client = CreateClient();
     private static readonly SemaphoreSlim Turns = new(4);
@@ -76,7 +78,8 @@ internal static partial class WidgetNetwork
     internal static bool Allows(Uri uri, string permission, IReadOnlyCollection<string> sites)
     {
         if (uri is not { Scheme: "https", IsDefaultPort: true }) return false;
-        if (permission == AnySite) return uri.HostNameType == UriHostNameType.Dns && sites.Any(site => uri.IdnHost == site || uri.IdnHost.EndsWith("." + site, StringComparison.Ordinal));
+        if (permission == Mail) return uri.IdnHost == Mail && uri.Query.Length == 0 && MailFeed().IsMatch(uri.AbsolutePath);
+        if (permission == AnySite) return uri.IdnHost != Mail && uri.HostNameType == UriHostNameType.Dns && sites.Any(site => uri.IdnHost == site || uri.IdnHost.EndsWith("." + site, StringComparison.Ordinal));
         return Services.Any(service => service.Host == permission && service.Host == uri.IdnHost && service.Path(uri.AbsolutePath));
     }
 
@@ -90,7 +93,7 @@ internal static partial class WidgetNetwork
     }
 
     /// <summary>Returns the body, or what went wrong. "HTTP 404" and the like are part of what widgets understand.</summary>
-    internal static async Task<(bool Worked, string Body)> Get(string address, string permission, IReadOnlyCollection<string> sites)
+    internal static async Task<(bool Worked, string Body)> Get(string address, string permission, IReadOnlyCollection<string> sites, Func<Uri, Task<MailSession?>> openSession)
     {
         if (permission.Length == 0) return (false, "Sin permiso de red");
         if (!Address.TryWebUri(address, out var uri) || !Allows(uri, permission, sites)) return (false, "Dirección no autorizada");
@@ -99,7 +102,14 @@ internal static partial class WidgetNetwork
         {
             for (int step = 0; step <= MaxRedirects; step++)
             {
-                using var response = await Client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
+                using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                if (permission == Mail)
+                {
+                    if (await openSession(uri) is not { } session) return (false, "HTTP 401");
+                    request.Headers.TryAddWithoutValidation("Cookie", session.Cookies);
+                    request.Headers.TryAddWithoutValidation("User-Agent", session.UserAgent);
+                }
+                using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
                 if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } next && permission == AnySite)
                 {
                     uri = new Uri(uri, next);
@@ -161,11 +171,16 @@ internal static partial class WidgetNetwork
         }
     }
 
+    [GeneratedRegex(@"^/mail/u/[0-9]/feed/atom\z")]
+    private static partial Regex MailFeed();
     [GeneratedRegex(@"^/api/[a-z_]+$")]
     private static partial Regex ServiceCode();
     [GeneratedRegex(@"(?:encoding|charset)\s*=\s*[""']?([\w-]+)", RegexOptions.IgnoreCase)]
     private static partial Regex Declared();
 }
+
+/// <summary>What the browser itself would send to Gmail. It goes from the engine to one request, and is not kept.</summary>
+internal sealed record MailSession(string Cookies, string UserAgent);
 
 /// <summary>Opens a page out of sight, as the browser would, and reads it with page.js. Shops often write their prices with scripts.</summary>
 internal sealed class PageReader(Func<Task<CoreWebView2Environment>> engine, Func<Uri, string, bool> blocks)
