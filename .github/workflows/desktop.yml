@@ -75,3 +75,25 @@ jobs:
         with:
           name: blank-windows-gallery
           path: gallery
+  memory:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: |
+          pip install --quiet psutil
+          dotnet publish desktop -c Release -r win-x64 --self-contained -o a
+          python desktop/tests/memory.py a/Blank.Desktop.exe now
+          $env:DOTNET_GCConserveMemory = '9'; $env:DOTNET_gcConcurrent = '0'; $env:DOTNET_GCgen0size = '0x1000000'
+          python desktop/tests/memory.py a/Blank.Desktop.exe gc
+          Remove-Item env:DOTNET_*
+          $env:DOTNET_TieredCompilation = '0'
+          python desktop/tests/memory.py a/Blank.Desktop.exe untiered
+          Remove-Item env:DOTNET_*
+          reg add HKCU\Software\Microsoft\Avalon.Graphics /v DisableHWAcceleration /t REG_DWORD /d 1 /f
+          python desktop/tests/memory.py a/Blank.Desktop.exe software
+          reg delete HKCU\Software\Microsoft\Avalon.Graphics /v DisableHWAcceleration /f
+          dotnet publish desktop -c Release -r win-x64 --self-contained -p:PublishReadyToRunComposite=false -o b
+          python desktop/tests/memory.py b/Blank.Desktop.exe separate
