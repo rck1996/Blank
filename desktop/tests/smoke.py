@@ -5,7 +5,7 @@
 
 It uses its own profile, so it never touches yours.
 """
-import functools, http.server, os, pathlib, subprocess, sys, tempfile, threading, time
+import functools, http.server, os, pathlib, subprocess, sys, tempfile, threading, time, urllib.request
 
 from PIL import ImageGrab
 from pywinauto import Desktop, keyboard, mouse
@@ -90,6 +90,13 @@ def text(part):
 def control_with(part):
     return next((item for window in Desktop(backend="uia").windows(process=app.pid)
                  for item in window.descendants(control_type="Button") if part in item.window_text()), None)
+
+
+def answers(url):
+    try:
+        return urllib.request.urlopen(url, timeout=10).status == 200
+    except OSError:
+        return False
 
 
 def press(name):
@@ -266,9 +273,13 @@ if note:
     keys("Comprar entradas")
     time.sleep(1)
     wait("the note is saved", lambda: "Comprar entradas" in (pathlib.Path(environment["BLANK_PROFILE"]) / "widgets.json").read_text("utf-8"), 5)
-# mindicador.cl is sometimes down for hours. Then the widget has to say so and offer to try again.
-if wait("the indicators arrive, or say that the service failed", lambda: text("% desde el") or control_with("Reintentar"), 40) and not text("% desde el"):
-    print("::warning::mindicador.cl did not answer")
+# mindicador.cl is sometimes down for hours. Only then may the widget go without data, and it has to offer to try again.
+if wait("the indicators arrive, or can be tried again", lambda: text("% desde el") or control_with("Reintentar"), 40) and not text("% desde el"):
+    if answers("https://mindicador.cl/api") and answers("https://mindicador.cl/api/dolar"):
+        press(control_with("Reintentar").window_text())
+        wait("the indicators arrive, because their service answers", lambda: text("% desde el"), 25)
+    else:
+        print("::warning::mindicador.cl did not answer")
 press("Configurar")
 keys("@ChromeDevs{TAB}")
 shot("13-youtube-settings")
