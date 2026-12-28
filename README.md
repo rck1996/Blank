@@ -6,7 +6,7 @@
 
 A light, minimal and programmable browser for Android and Windows. It blocks ads and trackers, keeps your data on your device, and lets you build the home screen you want with widgets, some of them your own.
 
-Alpha: Android 0.18 and Windows 0.3. The interface is in Spanish.
+Alpha: Android 0.19 and Windows 0.4. The interface is in Spanish.
 
 **[Download the installers for Android and Windows](https://github.com/rck1996/Blank/releases/latest)**
 
@@ -48,7 +48,7 @@ Installing a newer version keeps your data. Builds of every change are in [GitHu
 
 ## Widgets
 
-Widgets bring in something that your device does not already show. None of them needs an account or a key.
+Widgets bring in something that your device does not already show. None of them needs a key, and only Gmail needs an account.
 
 | Widget | Shows |
 | --- | --- |
@@ -56,12 +56,13 @@ Widgets bring in something that your device does not already show. None of them 
 | Noticias | Headlines of the sites you choose, from their RSS or Atom feeds |
 | Seguimiento | Whether a price dropped or a page changed |
 | GitHub | Open pull requests and the latest run of each branch in public repositories |
+| Gmail | Unread mail, with sender and subject, from the session that is open in blank. |
 | Dólar y UF | Today's values in Chile and the last month, from mindicador.cl |
 | Notas | A note, saved as you type |
 
 The home screen holds up to eight. Drag them into place, and choose among three sizes in their menu. **Añadir a blank.home**, in the menu of any page, adds a shortcut or follows that channel, site, price or page.
 
-Widgets update while the home screen is in sight. Their scripts have no network of their own: the app makes each request, and only to the service or the sites that the widget was given.
+Widgets update while the home screen is in sight. Their scripts have no network of their own: the app makes each request, and only to the service or the sites that the widget was given. No other widget or script can reach Gmail, and what it shows is never written to disk.
 
 ### Write your own
 

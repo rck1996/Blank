@@ -44,4 +44,5 @@
     <Geometry x:Key="icon.eye">M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0 M9 12 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0</Geometry>
     <Geometry x:Key="icon.git-pull-request">M15 18 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 M3 6 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 M13 6h3a2 2 0 0 1 2 2v7 M6 9 L6 21</Geometry>
     <Geometry x:Key="icon.trending-up">M16 7h6v6 M22 7 l-8.5 8.5-5-5L2 17</Geometry>
+    <Geometry x:Key="icon.mail">M22 7 l-8.991 5.727 a2 2 0 0 1 -2.009 0 L2 7 M4 4 h16 a2 2 0 0 1 2 2 v12 a2 2 0 0 1 -2 2 h-16 a2 2 0 0 1 -2 -2 v-12 a2 2 0 0 1 2 -2 z</Geometry>
 </ResourceDictionary>

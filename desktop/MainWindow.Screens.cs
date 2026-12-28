@@ -390,6 +390,7 @@ public partial class MainWindow
         try
         {
             await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllSite | CoreWebView2BrowsingDataKinds.DiskCache);
+            ForgetMail();
             Toast("Cookies y caché borradas");
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException) { Toast("No se pudieron borrar los datos."); }

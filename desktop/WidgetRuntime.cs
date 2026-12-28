@@ -82,6 +82,18 @@ internal sealed class WidgetRuntime(Func<Task<CoreWebView2Environment>> engine)
         Run($"blankCall({Quote(id)},'blankFetched',[{Quote(request)},{(worked ? "true" : "false")},{Quote(body)}])");
     internal Task Close(string id) => Run($"blankClose({Quote(id)})");
 
+    /// <summary>The session that is open in the browser for an address, or null without one. The widgets never see it.</summary>
+    internal async Task<MailSession?> Session(Uri address)
+    {
+        if (controller?.CoreWebView2 is not { } core) return null;
+        try
+        {
+            var cookies = await core.CookieManager.GetCookiesAsync(address.AbsoluteUri);
+            return cookies.Count == 0 ? null : new(string.Join("; ", cookies.Select(cookie => $"{cookie.Name}={cookie.Value}")), core.Settings.UserAgent);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException) { return null; }
+    }
+
     private async Task Run(string script)
     {
         if (controller?.CoreWebView2 is not { } core) return;

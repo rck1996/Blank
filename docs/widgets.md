@@ -30,6 +30,7 @@ Widgets bring something from outside that the device does not already show. None
 | `news` | Headlines of the chosen sites | Their RSS or Atom feeds |
 | `watch` | A price or a page that changed | The page itself, read out of sight |
 | `github` | Open pull requests and the latest run of each branch | GitHub's public API, 60 requests an hour |
+| `gmail` | Unread mail, with sender and subject | Gmail's inbox feed, with the session open in the browser |
 | `indicators` | US dollar, euro, UF and UTM in Chile | mindicador.cl |
 | `notes` | A note | |
 
@@ -113,7 +114,7 @@ blank.widget({
 | `row` | `items`, up to 4 components side by side, without another `row` | |
 | `empty` | `text`, `detail`, `settings` | |
 
-Icon names come from Lucide: `sun`, `moon`, `cloud`, `cloud-sun`, `cloud-rain`, `cloud-snow`, `cloud-lightning`, `cloud-fog`, `clock`, `timer`, `check`, `star`, `activity`, `code`, `plus`, `globe`, `bookmark`, `circle-play`, `newspaper`, `eye`, `git-pull-request`, `trending-up`. Unknown names draw nothing.
+Icon names come from Lucide: `sun`, `moon`, `cloud`, `cloud-sun`, `cloud-rain`, `cloud-snow`, `cloud-lightning`, `cloud-fog`, `clock`, `timer`, `check`, `star`, `activity`, `code`, `plus`, `globe`, `bookmark`, `circle-play`, `newspaper`, `eye`, `git-pull-request`, `trending-up`, `mail`. Unknown names draw nothing.
 
 ## Host
 
@@ -133,6 +134,17 @@ A widget reaches one service at most, over https, with GET, and only these addre
 | `api.github.com` | `/repos/{owner}/{repo}/actions/runs` and `/repos/{owner}/{repo}/pulls` |
 | `www.youtube.com` | `/@{name}` and `/feeds/videos.xml` |
 | `mindicador.cl` | `/api` and `/api/{code}` |
-| `*` | Any path of the sites written in the widget's settings. Up to 5 redirects, only to https and never to private addresses |
+| `mail.google.com` | `/mail/u/{0-9}/feed/atom`, only for the catalog's `gmail`. See below |
+| `*` | Any path of the sites written in the widget's settings. Up to 5 redirects, only to https and never to private addresses. Never `mail.google.com` |
 | `api.open-meteo.com` | `/v1/forecast`, and `/v1/search` on `geocoding-api.open-meteo.com` |
 | `en.wikipedia.org` | `/w/api.php` |
+
+### Mail
+
+The feed needs the person's session, so the host has more to protect:
+
+- Only the catalog id `gmail`, running its bundled file, can use this permission. blank.studio does not offer it, and a restored copy cannot carry it.
+- The host adds the browser's cookies for that exact address. The script never receives them, and redirects are not followed.
+- The answer and the last result stay in memory. They are never written to disk, logs or backups.
+- The host shows `consent` from `catalog.json` before installing it, instead of the usual permission text.
+- Without a session the host answers `HTTP 401` or the redirect code, and the widget offers to open Gmail. blank. never asks for the password and does not work around a sign-in that Google refuses.

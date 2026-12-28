@@ -76,7 +76,8 @@ public partial class MainWindow
 
     /// <summary>A widget that reads the network waits for its interval, also after closing blank. The others draw at once.</summary>
     private DateTime NextTime(string id) => widgets.Host(id).Length > 0 && widgets.LastTime(id) is { } last
-        ? last.UtcDateTime.AddSeconds(Math.Max(60, widgets.NextDraw(id, widgets.Last(id)))) : DateTime.UtcNow;
+        // Whoever comes back from Gmail has just signed in or read something.
+        ? last.UtcDateTime.AddSeconds(widgets.IsMail(id) ? 10 : Math.Max(60, widgets.NextDraw(id, widgets.Last(id)))) : DateTime.UtcNow;
 
     /// <summary>Brings the cards in line with the saved widgets. Those that stay keep what they show.</summary>
     private void RenderWidgets()
@@ -257,7 +258,7 @@ public partial class MainWindow
                     string wanted = request[1]!.ToString();
                     card.Reading += type == "page" ? 1 : 0;
                     var (worked, body) = await (type == "page" ? pageReader.Read(wanted, widgets.Host(id), widgets.Sites(id))
-                        : WidgetNetwork.Get(wanted, widgets.Host(id), widgets.Sites(id)));
+                        : WidgetNetwork.Get(wanted, widgets.Host(id), widgets.Sites(id), widgetRuntime.Session));
                     card.Reading -= type == "page" ? 1 : 0;
                     await widgetRuntime.Answer(id, request[0]!.ToString(), worked, body);
                     break;
@@ -454,6 +455,17 @@ public partial class MainWindow
         };
     }
 
+    /// <summary>Takes the mail off the screen, once its session is closed.</summary>
+    private void ForgetMail()
+    {
+        widgets.ForgetMail();
+        foreach (var card in cards.Values.Where(card => widgets.IsMail(card.Id)))
+        {
+            card.View.Show(null);
+            RestartWidget(card, changed: true);
+        }
+    }
+
     // From a page
 
     /// <summary>Offers what page.js finds in the open page: a shortcut, its channel, its news, or to follow its price or its text.</summary>
@@ -544,6 +556,7 @@ public partial class MainWindow
                     return;
                 }
                 if (added && widgets.Storage(id).Count > 0 && !Sheet.Ask(this, Root, $"Quitar {item.Text("name")}", "También se borra lo que guarda.", "Quitar")) return;
+                if (!added && item.Text("consent") is { Length: > 0 } consent && !Sheet.Ask(this, Root, $"Añadir {item.Text("name")}", consent, "Añadir")) return;
                 if (added) widgets.Remove(id); else widgets.Add(item);
                 RenderWidgets();
                 Actions();

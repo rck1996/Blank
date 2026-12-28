@@ -31,6 +31,37 @@
    }
   },
   {
+   "id": "gmail",
+   "name": "Gmail",
+   "detail": "Tus correos sin leer, con remitente y asunto",
+   "icon": "mail",
+   "size": "medium",
+   "interval": 300,
+   "host": "mail.google.com",
+   "consent": "Leerá el remitente y el asunto de tus correos sin leer con la sesión que abras en blank. No se guardan en el dispositivo y solo se piden a Google.",
+   "preview": {
+    "components": [
+     {
+      "type": "caption",
+      "text": "2 sin leer"
+     },
+     {
+      "type": "list",
+      "items": [
+       {
+        "title": "Tu pedido va en camino",
+        "detail": "hace 8 min · Tienda Norte"
+       },
+       {
+        "title": "Fotos del domingo",
+        "detail": "hace 2 h · Ana"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
    "id": "news",
    "name": "Noticias",
    "detail": "Los titulares de las webs que elijas, por orden de llegada",
