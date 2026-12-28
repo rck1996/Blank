@@ -288,7 +288,7 @@ shot("13-youtube-settings")
 click("Guardar")
 # YouTube turns some of GitHub's computers away. Only then may the widget go without videos, and it has to say so.
 if wait("the videos arrive, or can be tried again", lambda: text("@ChromeDevs") is None and text("hace ") or control_with("Reintentar"), 40) and not text("hace "):
-    print("widgets:", [item.window_text() for item in windows()[0].descendants(control_type="Text")], flush=True)
+    print("widgets:", ascii([item.window_text() for item in windows()[0].descendants(control_type="Text")]), flush=True)
     if answers("https://www.youtube.com/@ChromeDevs") and answers("https://www.youtube.com/feeds/videos.xml?channel_id=UCnUYZLuoy1rq1aVMwx4aTzw"):
         press(control_with("Reintentar").window_text())
         wait("the videos arrive, because YouTube answers", lambda: text("hace "), 25)
