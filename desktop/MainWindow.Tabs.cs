@@ -12,7 +12,6 @@ namespace Blank.Desktop;
 public partial class MainWindow
 {
     private const int MaxReopen = 20;
-    private static readonly TimeSpan SuspendAfter = TimeSpan.FromMinutes(5);
     private readonly List<Tab> tabs = [];
     private readonly List<Uri> closed = [];
     private Tab current;
@@ -567,7 +566,7 @@ public partial class MainWindow
         foreach (var tab in tabs.ToArray())
         {
             if (tab.View is not { Visibility: not Visibility.Visible } || tab.Core is not { IsSuspended: false, IsDocumentPlayingAudio: false } core) continue;
-            if (tab.Loading || DateTime.UtcNow - tab.HiddenSince < SuspendAfter) continue;
+            if (tab.Loading || DateTime.UtcNow - tab.HiddenSince < TimeSpan.FromMinutes(settings.SleepMinutes == 2 ? 2 : 5)) continue;
             try { await core.TrySuspendAsync(); }
             catch (Exception ex) when (ex is InvalidOperationException or COMException)
             {
