@@ -8,6 +8,7 @@ It uses its own profile, so it never touches yours.
 import functools, http.server, json, os, pathlib, subprocess, sys, tempfile, threading, time, urllib.request
 
 from PIL import ImageGrab
+import win32con, win32gui
 from pywinauto import Desktop, keyboard, mouse
 
 exe, shots = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2])
@@ -15,6 +16,7 @@ scale = float(sys.argv[3]) if len(sys.argv) > 3 else 1
 shots.mkdir(parents=True, exist_ok=True)
 # Each run needs a name of its own, because Windows renames a download that is already there.
 file = f"archivo-{int(scale * 100)}.bin"
+slow = f"lento-{int(scale * 100)}.bin"
 pages = pathlib.Path(__file__).parent / "pages"
 
 
@@ -23,15 +25,17 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path != f"/{file}":
+        name = self.path.strip("/")
+        if name not in (file, slow):
             return super().do_GET()
+        pieces = 40 if name == file else 120
         # Slow enough to see the progress.
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Disposition", 'attachment; filename="' + file + '"')
-        self.send_header("Content-Length", str(40 * 50_000))
+        self.send_header("Content-Disposition", 'attachment; filename="' + name + '"')
+        self.send_header("Content-Length", str(pieces * 50_000))
         self.end_headers()
-        for _ in range(40):
+        for _ in range(pieces):
             self.wfile.write(bytes(50_000))
             time.sleep(0.1)
 
@@ -238,6 +242,19 @@ keys("{ESC}^j")
 wait("the list has the file", lambda: control(file, "Button"), 5)
 shot("12-downloads")
 keys("{ESC}")
+
+keys("^l" + site + slow + "{ENTER}")
+wait("the slow download starts", lambda: keys("^j") or control(f"Cancelar {slow}", "Button"), 8)
+keys("{ESC}")
+main = titled("Example Domain")
+main.minimize()
+time.sleep(0.5)
+for _ in range(2):
+    win32gui.PostMessage(main.handle, win32con.WM_CLOSE, 0, 0)
+wait("closing it while minimized shows the window with the question", lambda: control("Seguir", "Button") and not main.is_minimized(), 5)
+shot("12-downloads-question")
+click("Seguir")
+wait("the question is asked once, and the window can be used again", lambda: not control("Seguir", "Button") and main.is_enabled(), 5)
 
 second, started = launch(site + "opened.html")
 wait("a second copy hands over its address and leaves", lambda: second.poll() is not None, 10)

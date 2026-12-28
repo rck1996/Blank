@@ -1,8 +1,7 @@
 Instaladores de blank. para Android y Windows. Es una versión alfa.
 
 **Novedades**
-- Windows: blank. usa mucha menos memoria en equipos con tarjeta gráfica. En el portátil de prueba, cinco pestañas bajan de 717 a 396 MB.
-- Windows: en Ajustes puedes elegir si las pestañas que no miras se duermen a los 2 o a los 5 minutos.
+- Windows: si cierras blank. minimizada con una descarga en curso, la ventana se muestra antes de preguntarte. Antes parecía que se había quedado pegada.
 
 **Android 10 o posterior:** descarga `blank-android.apk`, ábrelo y permite la instalación si tu teléfono lo pregunta. Si ya tienes blank. con la misma firma, se actualiza y conserva tus datos.
 

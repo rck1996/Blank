@@ -194,7 +194,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private bool closeAnyway;
+    private bool closeAnyway, askingToClose;
 
     protected override void OnClosing(CancelEventArgs e)
     {
@@ -203,10 +203,19 @@ public partial class MainWindow : Window
         if (!closeAnyway && downloads.Active.Any())
         {
             e.Cancel = true;
+            if (askingToClose) return;
+            askingToClose = true;
             // A window that is closing cannot show a question, so ask after this.
             Dispatcher.BeginInvoke(() =>
             {
-                if (downloads.Active.Any() && !Sheet.Ask(this, Root, "Hay descargas en curso", "Si cierras la ventana, se cancelan.", "Cerrar", "Seguir")) return;
+                // Closed from the taskbar while minimized, nobody would see the question, and the window would seem stuck.
+                if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
+                Activate();
+                if (downloads.Active.Any() && !Sheet.Ask(this, Root, "Hay descargas en curso", "Si cierras la ventana, se cancelan.", "Cerrar", "Seguir"))
+                {
+                    askingToClose = false;
+                    return;
+                }
                 closeAnyway = true;
                 Close();
             });
