@@ -13,7 +13,7 @@ folder.mkdir(parents=True, exist_ok=True)
 
 SHORTCUTS = [("Wikipedia", "https://es.wikipedia.org/"), ("YouTube", "https://www.youtube.com/"),
              ("GitHub", "https://github.com/"), ("MDN", "https://developer.mozilla.org/es/")]
-TABS = [("Figtree", "https://github.com/erikdkennedy/figtree"), ("Lucide", "https://lucide.dev/")]
+TABS = [("MDN Web Docs", "https://developer.mozilla.org/es/"), ("Lucide", "https://lucide.dev/")]
 WIDGETS = {
     "youtube": {"name": "YouTube", "interval": 900, "host": "www.youtube.com", "settings": {"channels": "@NASA"}},
     "news": {"name": "Noticias", "interval": 900, "host": "*", "settings": {"sites": "blog.python.org\nblog.mozilla.org"}},
@@ -82,7 +82,7 @@ fill(app)
 picture(app, "inicio")
 app.terminate()
 
-app = start("light", "https://developer.mozilla.org/es/docs/Web/HTML")
+app = start("light", "https://github.com/erikdkennedy/figtree")
 time.sleep(12)
 picture(app, "pagina")
 app.terminate()
