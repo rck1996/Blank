@@ -194,7 +194,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private bool closeAnyway;
+    private bool closeAnyway, askingToClose;
 
     protected override void OnClosing(CancelEventArgs e)
     {
@@ -203,10 +203,16 @@ public partial class MainWindow : Window
         if (!closeAnyway && downloads.Active.Any())
         {
             e.Cancel = true;
+            if (askingToClose) return;
+            askingToClose = true;
             // A window that is closing cannot show a question, so ask after this.
             Dispatcher.BeginInvoke(() =>
             {
-                if (downloads.Active.Any() && !Sheet.Ask(this, Root, "Hay descargas en curso", "Si cierras la ventana, se cancelan.", "Cerrar", "Seguir")) return;
+                if (downloads.Active.Any() && !Sheet.Ask(this, Root, "Hay descargas en curso", "Si cierras la ventana, se cancelan.", "Cerrar", "Seguir"))
+                {
+                    askingToClose = false;
+                    return;
+                }
                 closeAnyway = true;
                 Close();
             });
@@ -238,7 +244,7 @@ public partial class MainWindow : Window
 
     internal void OpenFromOutside(Uri? destination)
     {
-        if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
+        Native.Restore(this);
         Activate();
         if (destination is null) return;
         LeaveFullScreen();

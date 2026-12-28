@@ -42,6 +42,17 @@ internal static class Native
             (int)(bottomRight.X - topLeft.X), (int)(bottomRight.Y - topLeft.Y), noZOrderNoActivate);
     }
 
+    /// <summary>Brings a minimized window back before returning. The usual command waits in a queue that a disabled window ignores.</summary>
+    internal static void Restore(Window window)
+    {
+        const int restore = 9;
+        if (window.WindowState == WindowState.Minimized) ShowWindow(new System.Windows.Interop.WindowInteropHelper(window).Handle, restore);
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(nint window, int command);
+
     [DllImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint process);
